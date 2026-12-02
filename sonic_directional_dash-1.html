@@ -1,0 +1,2349 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SONIC: DIRECTIONAL DASH</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Press Start 2P & Outfit & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Outfit:wght@500;700;900&family=Press+Start+2P&display=swap" rel="stylesheet">
+    <!-- Tone.js para audio arcade sintetizado sin URLs externas -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- KaTeX para renderizado matemático impecable -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+
+    <style>
+        :root {
+            --sonic-blue: #0055FF;
+            --sonic-dark-blue: #002B88;
+            --sonic-gold: #FFD700;
+            --sonic-red: #E60012;
+            --ghz-green: #2ECC40;
+            --ghz-dark-green: #188024;
+            --ghz-brown-light: #C87D32;
+            --ghz-brown-dark: #7A4414;
+            --sky-top: #0066FF;
+            --sky-bottom: #66CCFF;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+
+        input {
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            font-family: 'Outfit', sans-serif;
+            background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-bottom) 75%, #B8EEFF 100%);
+        }
+
+        .font-arcade {
+            font-family: 'Press Start 2P', cursive;
+            letter-spacing: 0.05em;
+        }
+
+        .font-math {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Patrón clásico de cuadros marrones de Green Hill Zone */
+        .ghz-checkerboard {
+            background-color: var(--ghz-brown-light);
+            background-image:
+                linear-gradient(45deg, var(--ghz-brown-dark) 25%, transparent 25%),
+                linear-gradient(-45deg, var(--ghz-brown-dark) 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, var(--ghz-brown-dark) 75%),
+                linear-gradient(-45deg, transparent 75%, var(--ghz-brown-dark) 75%);
+            background-size: 32px 32px;
+            background-position: 0 0, 0 16px, 16px -16px, -16px 0;
+        }
+
+        /* Borde de césped con picos */
+        .ghz-grass-top {
+            height: 18px;
+            background: linear-gradient(180deg, #52FF00 0%, #1EAA00 75%, #0E6600 100%);
+            border-top: 3px solid #A8FF78;
+            border-bottom: 4px solid #094200;
+            position: relative;
+        }
+
+        /* Animación de nubes flotando */
+        @keyframes floatClouds {
+            0% { transform: translateX(105vw); }
+            100% { transform: translateX(-250px); }
+        }
+
+        .cloud-anim-1 { animation: floatClouds 38s linear infinite; }
+        .cloud-anim-2 { animation: floatClouds 52s linear infinite; animation-delay: -18s; }
+        .cloud-anim-3 { animation: floatClouds 45s linear infinite; animation-delay: -32s; }
+
+        /* Giro de anillo dorado */
+        @keyframes spinRing {
+            0% { transform: scaleX(1); }
+            50% { transform: scaleX(0.18); }
+            100% { transform: scaleX(1); }
+        }
+        .ring-spin {
+            animation: spinRing 1.1s ease-in-out infinite;
+        }
+
+        /* Botones estilo Arcade */
+        .arcade-btn {
+            position: relative;
+            border: 4px solid #111827;
+            box-shadow: 0 6px 0 #111827, inset 0 3px 0 rgba(255,255,255,0.45);
+            transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+            cursor: pointer;
+        }
+        .arcade-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 0 #111827, inset 0 3px 0 rgba(255,255,255,0.6);
+            filter: brightness(1.07);
+        }
+        .arcade-btn:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #111827, inset 0 2px 0 rgba(255,255,255,0.3);
+        }
+        .arcade-btn:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+
+        /* Título estilo Sonic Emblem */
+        .sonic-title-shadow {
+            text-shadow:
+                -3px -3px 0 #001B5E,
+                 3px -3px 0 #001B5E,
+                -3px  3px 0 #001B5E,
+                 3px  3px 0 #001B5E,
+                 0px  7px 0 #000B29;
+        }
+
+        .gold-title-shadow {
+            text-shadow:
+                -2px -2px 0 #7C2D12,
+                 2px -2px 0 #7C2D12,
+                -2px  2px 0 #7C2D12,
+                 2px  2px 0 #7C2D12,
+                 0px  5px 0 #451A03;
+        }
+
+        /* Animaciones de Sprites SVG */
+        @keyframes charIdle {
+            0%, 100% { transform: translateY(0px) scaleY(1); }
+            50% { transform: translateY(-5px) scaleY(1.03); }
+        }
+        .anim-idle {
+            animation: charIdle 0.85s ease-in-out infinite;
+            transform-origin: bottom center;
+        }
+
+        @keyframes charRun {
+            0% { transform: translateY(0px) rotate(6deg) scaleX(1.05); }
+            25% { transform: translateY(-8px) rotate(10deg) scaleX(0.96); }
+            50% { transform: translateY(0px) rotate(6deg) scaleX(1.05); }
+            75% { transform: translateY(-8px) rotate(10deg) scaleX(0.96); }
+            100% { transform: translateY(0px) rotate(6deg) scaleX(1.05); }
+        }
+        .anim-run {
+            animation: charRun 0.32s linear infinite;
+            transform-origin: bottom center;
+        }
+
+        @keyframes charSpinDash {
+            0% { transform: rotate(0deg) scale(0.9); }
+            100% { transform: rotate(360deg) scale(0.9); }
+        }
+        .anim-spindash {
+            animation: charSpinDash 0.25s linear infinite;
+            transform-origin: center center;
+        }
+
+        @keyframes charHurt {
+            0% { transform: translateY(0) rotate(0deg); filter: brightness(2) sepia(1) hue-rotate(-50deg) saturate(6); }
+            25% { transform: translateY(-28px) rotate(-25deg); }
+            50% { transform: translateY(-12px) rotate(20deg); filter: brightness(1); }
+            75% { transform: translateY(-22px) rotate(-15deg); filter: brightness(2) sepia(1) hue-rotate(-50deg) saturate(6); }
+            100% { transform: translateY(0) rotate(0deg); filter: brightness(1); }
+        }
+        .anim-hurt {
+            animation: charHurt 0.75s ease-out forwards;
+            transform-origin: center center;
+        }
+
+        @keyframes charVictory {
+            0%, 100% { transform: translateY(0) scale(1.08); }
+            40% { transform: translateY(-22px) scale(1.14) rotate(-4deg); }
+            60% { transform: translateY(-22px) scale(1.14) rotate(4deg); }
+        }
+        .anim-victory {
+            animation: charVictory 0.7s ease-in-out infinite;
+            transform-origin: bottom center;
+        }
+
+        /* Desplazamiento suave del escenario durante carrera */
+        @keyframes scrollGround {
+            0% { background-position: 0 0, 0 16px, 16px -16px, -16px 0; }
+            100% { background-position: -64px 0, -64px 16px, -48px -16px, -80px 0; }
+        }
+        .scrolling-ground {
+            animation: scrollGround 0.55s linear infinite;
+        }
+
+        /* Desplazamiento horizontal suave de corredores en pista */
+        .racer-runner {
+            transition: left 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+            will-change: left;
+        }
+
+        /* Confeti de victoria */
+        @keyframes confettiFall {
+            0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(110vh) rotate(720deg); opacity: 0.9; }
+        }
+        .confetti-piece {
+            position: fixed;
+            top: -20px;
+            z-index: 90;
+            pointer-events: none;
+            animation: confettiFall linear forwards;
+        }
+
+        /* Scrollbar discreto para paneles internos */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.15);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #FFD700;
+            border-radius: 9999px;
+            border: 1px solid #111827;
+        }
+
+        /* Ajustes KaTeX dentro de botones y enunciados */
+        .katex { font-size: 1.12em !important; }
+        @media (max-width: 640px) {
+            .katex { font-size: 0.95em !important; }
+        }
+    </style>
+</head>
+<body class="relative w-full h-full overflow-hidden text-slate-900">
+
+    <!-- ===================================================================== -->
+    <!-- CAPA DE FONDO ANIMADO GREEN HILL ZONE                                 -->
+    <!-- ===================================================================== -->
+    <div id="ghz-backdrop" class="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+        <!-- Sol brillante -->
+        <div class="absolute top-8 right-10 w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-yellow-300 shadow-[0_0_50px_#FDE047] opacity-90"></div>
+
+        <!-- Nubes pixel-arcade -->
+        <div class="cloud-anim-1 absolute top-12 left-0 opacity-95">
+            <svg width="160" height="56" viewBox="0 0 160 56" fill="none">
+                <path d="M24 48H136C147 48 156 39 156 28C156 18 148 10 138 9C133 3 125 0 116 0C106 0 97 5 92 13C87 9 80 7 73 7C58 7 46 17 43 31C39 29 34 28 29 28C15 28 4 38 4 48H24Z" fill="white"/>
+                <path d="M12 48H148" stroke="#CBD5E1" stroke-width="4" stroke-linecap="round"/>
+            </svg>
+        </div>
+        <div class="cloud-anim-2 absolute top-28 left-0 opacity-85 scale-75">
+            <svg width="160" height="56" viewBox="0 0 160 56" fill="none">
+                <path d="M24 48H136C147 48 156 39 156 28C156 18 148 10 138 9C133 3 125 0 116 0C106 0 97 5 92 13C87 9 80 7 73 7C58 7 46 17 43 31C39 29 34 28 29 28C15 28 4 38 4 48H24Z" fill="white"/>
+            </svg>
+        </div>
+        <div class="cloud-anim-3 absolute top-6 left-0 opacity-80 scale-90">
+            <svg width="160" height="56" viewBox="0 0 160 56" fill="none">
+                <path d="M24 48H136C147 48 156 39 156 28C156 18 148 10 138 9C133 3 125 0 116 0C106 0 97 5 92 13C87 9 80 7 73 7C58 7 46 17 43 31C39 29 34 28 29 28C15 28 4 38 4 48H24Z" fill="white"/>
+            </svg>
+        </div>
+
+        <!-- Montañas lejanas estilo poligonal Green Hill -->
+        <svg class="absolute bottom-24 left-0 w-full h-48 preserve-3d" viewBox="0 0 1200 200" preserveAspectRatio="none">
+            <polygon points="0,200 140,45 290,200" fill="#1E7B34"/>
+            <polygon points="140,45 190,100 145,115 110,95" fill="#7AE582"/>
+            <polygon points="220,200 410,25 600,200" fill="#156027"/>
+            <polygon points="410,25 465,85 415,105 365,80" fill="#68D870"/>
+            <polygon points="520,200 740,55 950,200" fill="#1E7B34"/>
+            <polygon points="740,55 795,110 745,125 695,105" fill="#7AE582"/>
+            <polygon points="860,200 1060,30 1240,200" fill="#156027"/>
+            <polygon points="1060,30 1110,88 1065,102 1015,82" fill="#68D870"/>
+        </svg>
+
+        <!-- Palmeras decorativas -->
+        <div class="hidden sm:block absolute bottom-24 left-8">
+            <svg width="90" height="140" viewBox="0 0 90 140">
+                <rect x="40" y="42" width="10" height="98" fill="#8B4513" stroke="#3E1E08" stroke-width="2"/>
+                <path d="M40 62H50M40 82H50M40 102H50M40 122H50" stroke="#D2691E" stroke-width="3"/>
+                <path d="M45 45 C15 30, 5 55, 2 68 C20 55, 32 52, 45 48 Z" fill="#16A34A" stroke="#064E3B" stroke-width="2"/>
+                <path d="M45 45 C75 30, 85 55, 88 68 C70 55, 58 52, 45 48 Z" fill="#22C55E" stroke="#064E3B" stroke-width="2"/>
+                <path d="M45 42 C20 12, 5 22, 0 35 C18 28, 32 32, 45 45 Z" fill="#4ADE80" stroke="#064E3B" stroke-width="2"/>
+                <path d="M45 42 C70 12, 85 22, 90 35 C72 28, 58 32, 45 45 Z" fill="#16A34A" stroke="#064E3B" stroke-width="2"/>
+                <circle cx="38" cy="48" r="5" fill="#78350F"/>
+                <circle cx="52" cy="48" r="5" fill="#78350F"/>
+            </svg>
+        </div>
+
+        <div class="hidden sm:block absolute bottom-24 right-10">
+            <svg width="90" height="140" viewBox="0 0 90 140">
+                <rect x="40" y="42" width="10" height="98" fill="#8B4513" stroke="#3E1E08" stroke-width="2"/>
+                <path d="M40 62H50M40 82H50M40 102H50M40 122H50" stroke="#D2691E" stroke-width="3"/>
+                <path d="M45 45 C15 30, 5 55, 2 68 C20 55, 32 52, 45 48 Z" fill="#16A34A" stroke="#064E3B" stroke-width="2"/>
+                <path d="M45 45 C75 30, 85 55, 88 68 C70 55, 58 52, 45 48 Z" fill="#22C55E" stroke="#064E3B" stroke-width="2"/>
+                <path d="M45 42 C20 12, 5 22, 0 35 C18 28, 32 32, 45 45 Z" fill="#4ADE80" stroke="#064E3B" stroke-width="2"/>
+                <path d="M45 42 C70 12, 85 22, 90 35 C72 28, 58 32, 45 45 Z" fill="#16A34A" stroke="#064E3B" stroke-width="2"/>
+                <circle cx="38" cy="48" r="5" fill="#78350F"/>
+                <circle cx="52" cy="48" r="5" fill="#78350F"/>
+            </svg>
+        </div>
+
+        <!-- Anillos dorados girando en el fondo -->
+        <div class="hidden md:flex gap-5 absolute bottom-32 left-36">
+            <div class="w-8 h-8 rounded-full border-4 border-yellow-400 shadow-[0_0_10px_#FACC15] ring-spin"></div>
+            <div class="w-8 h-8 rounded-full border-4 border-yellow-400 shadow-[0_0_10px_#FACC15] ring-spin" style="animation-delay:0.2s"></div>
+            <div class="w-8 h-8 rounded-full border-4 border-yellow-400 shadow-[0_0_10px_#FACC15] ring-spin" style="animation-delay:0.4s"></div>
+        </div>
+
+        <!-- Suelo inferior clásico de Green Hill -->
+        <div class="absolute bottom-0 left-0 w-full h-24 flex flex-col">
+            <div class="ghz-grass-top w-full"></div>
+            <div class="ghz-checkerboard flex-1 w-full"></div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- SISTEMA DE NOTIFICACIONES TOAST (SIN USAR ALERT/CONFIRM)              -->
+    <!-- ===================================================================== -->
+    <div id="toast-container" class="fixed top-3 left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-2 pointer-events-none w-11/12 max-w-md"></div>
+
+    <!-- ===================================================================== -->
+    <!-- PANTALLA 1: MENÚ PRINCIPAL (INICIO)                                   -->
+    <!-- ===================================================================== -->
+    <main id="screen-main-menu" class="relative z-10 w-full h-full flex flex-col items-center justify-between py-4 sm:py-6 px-4 pb-28">
+        <!-- Emblema Superior -->
+        <div class="flex flex-col items-center text-center mt-1 sm:mt-4">
+            <div class="relative flex items-center justify-center mb-2">
+                <div class="w-16 h-16 sm:w-24 sm:h-24 rounded-full border-[6px] sm:border-[8px] border-yellow-400 shadow-[0_6px_0_#92400E,0_0_25px_rgba(250,204,21,0.8)] flex items-center justify-center bg-blue-600/30 backdrop-blur-[2px]">
+                    <span class="font-math font-black text-2xl sm:text-4xl text-yellow-300 drop-shadow-[0_3px_0_#1E3A8A]">∇f·û</span>
+                </div>
+            </div>
+
+            <h1 class="font-arcade text-3xl sm:text-5xl md:text-6xl text-blue-500 sonic-title-shadow tracking-wider leading-tight">
+                SONIC
+            </h1>
+            <div class="mt-1 px-4 py-1.5 bg-red-600 border-4 border-slate-900 rounded-xl shadow-[0_5px_0_#111827] -rotate-1">
+                <h2 class="font-arcade text-xs sm:text-xl md:text-2xl text-yellow-300 gold-title-shadow">
+                    DIRECTIONAL DASH
+                </h2>
+            </div>
+
+            <p class="mt-2.5 sm:mt-4 px-4 py-1 rounded-full bg-slate-900/80 text-white font-bold text-xs sm:text-lg border-2 border-yellow-400 shadow-md">
+                Corre, calcula y llega primero.
+            </p>
+        </div>
+
+        <!-- Botonera Principal Arcade -->
+        <div class="w-full max-w-sm flex flex-col gap-3 sm:gap-3.5 my-auto">
+            <button id="btn-menu-play" class="arcade-btn w-full py-3.5 sm:py-4 px-6 rounded-2xl bg-gradient-to-b from-yellow-300 to-amber-500 text-slate-900 font-arcade text-sm sm:text-lg flex items-center justify-center gap-3">
+                <svg class="w-6 h-6 fill-slate-900" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                <span>JUGAR</span>
+            </button>
+
+            <button id="btn-menu-howto" class="arcade-btn w-full py-3 sm:py-3.5 px-6 rounded-2xl bg-gradient-to-b from-blue-500 to-blue-700 text-white font-arcade text-xs sm:text-sm flex items-center justify-center gap-3">
+                <svg class="w-5 h-5 fill-yellow-300" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H8c0-2.21 1.79-4 4-4s4 1.79 4 4c0 .88-.36 1.68-.93 2.25z"/></svg>
+                <span>CÓMO JUGAR</span>
+            </button>
+
+            <button id="btn-menu-chars" class="arcade-btn w-full py-3 sm:py-3.5 px-6 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 font-arcade text-xs sm:text-sm flex items-center justify-center gap-3">
+                <svg class="w-5 h-5 fill-slate-950" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+                <span>PERSONAJES</span>
+            </button>
+
+            <button id="btn-menu-sound" class="arcade-btn w-full py-3 sm:py-3.5 px-6 rounded-2xl bg-gradient-to-b from-rose-500 to-red-700 text-white font-arcade text-xs sm:text-sm flex items-center justify-center gap-3">
+                <span id="sound-icon-container">
+                    <svg class="w-5 h-5 fill-yellow-300" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+                </span>
+                <span id="sound-label-text">SONIDO: ON</span>
+            </button>
+        </div>
+
+        <!-- Estado de conexión multijugador -->
+        <div id="connection-badge" class="px-3 py-1 rounded-full bg-slate-900/80 text-xs text-emerald-300 font-semibold border border-emerald-400/50 flex items-center gap-2">
+            <span id="connection-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="connection-status-text">Conectando servidores...</span>
+        </div>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- PANTALLA 2: CÓMO JUGAR                                                -->
+    <!-- ===================================================================== -->
+    <section id="screen-howto" class="hidden relative z-20 w-full h-full flex items-center justify-center p-3 sm:p-4 pb-24">
+        <div class="w-full max-w-2xl bg-slate-900/95 border-4 border-yellow-400 rounded-3xl shadow-[0_10px_0_#111827] p-4 sm:p-7 text-white max-h-[85vh] flex flex-col">
+            <div class="flex items-center justify-between border-b-2 border-slate-700 pb-3 mb-3">
+                <h2 class="font-arcade text-sm sm:text-xl text-yellow-400">CÓMO JUGAR</h2>
+                <span class="px-2.5 py-1 rounded-lg bg-blue-600 text-[10px] sm:text-xs font-bold">REGLAS OFICIALES</span>
+            </div>
+
+            <div class="overflow-y-auto pr-1 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
+                <div class="bg-slate-800/90 border-2 border-blue-500 rounded-2xl p-3">
+                    <div class="font-arcade text-[10px] sm:text-xs text-blue-400 mb-1">🎯 OBJETIVO</div>
+                    <p class="text-slate-200 leading-snug">Sé el primero en llegar a la meta resolviendo <strong>5 ejercicios de derivadas direccionales</strong>.</p>
+                </div>
+
+                <div class="bg-slate-800/90 border-2 border-emerald-500 rounded-2xl p-3">
+                    <div class="font-arcade text-[10px] sm:text-xs text-emerald-400 mb-1">⚡ ¿CÓMO AVANZAS?</div>
+                    <p class="text-slate-200 leading-snug">Cada respuesta correcta impulsa tu personaje un tramo hacia la meta en Green Hill.</p>
+                </div>
+
+                <div class="bg-slate-800/90 border-2 border-red-500 rounded-2xl p-3">
+                    <div class="font-arcade text-[10px] sm:text-xs text-red-400 mb-1">⚠️ ¡CUIDADO!</div>
+                    <p class="text-slate-200 leading-snug">Si fallas una respuesta, pierdes tus anillos y <strong>retrocedes al ejercicio 1</strong> sin perder tu turno.</p>
+                </div>
+
+                <div class="bg-slate-800/90 border-2 border-amber-400 rounded-2xl p-3">
+                    <div class="font-arcade text-[10px] sm:text-xs text-amber-300 mb-1">❤️ UNA SOLA VIDA</div>
+                    <p class="text-slate-200 leading-snug">No hay pistas ni tiempo límite en los ejercicios, pero la precisión y velocidad definen al campeón.</p>
+                </div>
+
+                <div class="bg-slate-800/90 border-2 border-purple-500 rounded-2xl p-3">
+                    <div class="font-arcade text-[10px] sm:text-xs text-purple-300 mb-1">👥 SALAS DE HASTA 6</div>
+                    <p class="text-slate-200 leading-snug">Compite en salas reales de <strong>1 a 6 jugadores</strong> desde computadores, Android o iPhone.</p>
+                </div>
+
+                <div class="bg-slate-800/90 border-2 border-yellow-300 rounded-2xl p-3">
+                    <div class="font-arcade text-[10px] sm:text-xs text-yellow-300 mb-1">🏆 GANADOR</div>
+                    <p class="text-slate-200 leading-snug">El primero en completar los 5 ejercicios cruza la meta y gana la partida.</p>
+                </div>
+            </div>
+
+            <div class="mt-4 flex justify-center">
+                <button id="btn-howto-back" class="arcade-btn px-8 py-3 rounded-2xl bg-gradient-to-b from-yellow-300 to-amber-500 text-slate-950 font-arcade text-xs sm:text-sm">
+                    VOLVER
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- PANTALLA 3: GALERÍA DE PERSONAJES                                     -->
+    <!-- ===================================================================== -->
+    <section id="screen-characters-gallery" class="hidden relative z-20 w-full h-full flex items-center justify-center p-3 sm:p-4 pb-24">
+        <div class="w-full max-w-4xl bg-slate-900/95 border-4 border-emerald-400 rounded-3xl shadow-[0_10px_0_#111827] p-4 sm:p-6 text-white max-h-[86vh] flex flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-slate-700 pb-3 mb-3">
+                <h2 class="font-arcade text-sm sm:text-xl text-emerald-400">PERSONAJES</h2>
+                <div class="flex flex-wrap gap-1.5">
+                    <button data-preview-anim="idle" class="gallery-anim-btn px-2.5 py-1 rounded-lg bg-blue-600 text-xs font-bold border border-white/30">Espera</button>
+                    <button data-preview-anim="run" class="gallery-anim-btn px-2.5 py-1 rounded-lg bg-slate-700 text-xs font-bold border border-white/20">Carrera</button>
+                    <button data-preview-anim="victory" class="gallery-anim-btn px-2.5 py-1 rounded-lg bg-slate-700 text-xs font-bold border border-white/20">Victoria</button>
+                    <button data-preview-anim="hurt" class="gallery-anim-btn px-2.5 py-1 rounded-lg bg-slate-700 text-xs font-bold border border-white/20">Choque</button>
+                </div>
+            </div>
+
+            <div id="gallery-grid" class="overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-3 pr-1"></div>
+
+            <div class="mt-4 flex justify-center">
+                <button id="btn-chars-back" class="arcade-btn px-8 py-3 rounded-2xl bg-gradient-to-b from-yellow-300 to-amber-500 text-slate-950 font-arcade text-xs sm:text-sm">
+                    VOLVER
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- PANTALLA 4: MENÚ MULTIJUGADOR (CREAR O UNIRSE A SALA)                 -->
+    <!-- ===================================================================== -->
+    <section id="screen-multiplayer" class="hidden relative z-20 w-full h-full flex items-center justify-center p-3 sm:p-4 pb-24">
+        <div class="w-full max-w-lg bg-slate-900/95 border-4 border-blue-400 rounded-3xl shadow-[0_10px_0_#111827] p-4 sm:p-7 text-white flex flex-col gap-4 max-h-[88vh] overflow-y-auto">
+            <div class="text-center">
+                <h2 class="font-arcade text-base sm:text-2xl text-yellow-300">MULTIJUGADOR</h2>
+                <p class="text-slate-300 text-xs sm:text-sm mt-1">Salas en tiempo real de hasta 6 jugadores</p>
+            </div>
+
+            <!-- Nombre del Jugador -->
+            <div class="bg-slate-800/90 p-3.5 rounded-2xl border-2 border-slate-700">
+                <label for="input-player-name" class="block font-arcade text-[10px] sm:text-xs text-blue-300 mb-2">TU NOMBRE DE CORREDOR</label>
+                <input id="input-player-name" type="text" maxlength="14" autocomplete="off" placeholder="Ej: SonicPro"
+                    class="w-full px-4 py-3 rounded-xl bg-slate-950 border-2 border-blue-500 text-white font-bold text-base focus:outline-none focus:border-yellow-400">
+            </div>
+
+            <!-- Opción 1: Crear Sala -->
+            <div class="bg-gradient-to-r from-blue-900/70 to-indigo-900/70 p-3.5 rounded-2xl border-2 border-blue-500 flex flex-col gap-2.5">
+                <div>
+                    <h3 class="font-arcade text-xs sm:text-sm text-yellow-300">CREAR SALA</h3>
+                    <p class="text-xs text-slate-300 mt-1">Sé el anfitrión e invita hasta 5 jugadores (6 en total)</p>
+                </div>
+                <button id="btn-create-room" class="arcade-btn w-full py-3.5 px-4 rounded-xl bg-gradient-to-b from-yellow-300 to-amber-500 text-slate-950 font-arcade text-xs sm:text-sm">
+                    + CREAR SALA PRIVADA
+                </button>
+            </div>
+
+            <!-- Opción 2: Unirse a Sala -->
+            <div class="bg-slate-800/90 p-3.5 rounded-2xl border-2 border-emerald-500 flex flex-col gap-2.5">
+                <h3 class="font-arcade text-xs sm:text-sm text-emerald-400">UNIRSE A SALA</h3>
+                <div class="flex gap-2">
+                    <input id="input-room-code" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="CÓDIGO"
+                        class="w-1/2 px-3 py-3 rounded-xl bg-slate-950 border-2 border-emerald-500 text-center font-arcade text-base sm:text-lg uppercase tracking-widest text-yellow-300 focus:outline-none focus:border-yellow-400">
+                    <button id="btn-join-room" class="arcade-btn w-1/2 py-3 px-3 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 font-arcade text-xs sm:text-sm">
+                        UNIRSE
+                    </button>
+                </div>
+                <p id="join-error-msg" class="hidden text-xs font-bold text-rose-300 bg-rose-950/90 border border-rose-500 rounded-lg px-3 py-2"></p>
+            </div>
+
+            <div class="flex justify-center">
+                <button id="btn-mp-back" class="arcade-btn px-6 py-2.5 rounded-xl bg-slate-700 text-white font-arcade text-xs">
+                    VOLVER AL MENÚ
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- PANTALLA 5: LOBBY DE ESPERA Y SELECCIÓN DE PERSONAJE                  -->
+    <!-- ===================================================================== -->
+    <section id="screen-lobby" class="hidden relative z-20 w-full h-full flex items-center justify-center p-2.5 sm:p-5 pb-20">
+        <div class="w-full max-w-5xl bg-slate-900/95 border-4 border-yellow-400 rounded-3xl shadow-[0_10px_0_#111827] p-3.5 sm:p-6 text-white max-h-[90vh] flex flex-col gap-3.5 overflow-y-auto">
+            <!-- Encabezado del Lobby -->
+            <div class="flex flex-wrap items-center justify-between gap-2.5 bg-slate-800/90 p-3 rounded-2xl border-2 border-slate-700">
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <span class="font-arcade text-[10px] sm:text-xs text-slate-300">SALA:</span>
+                    <span id="lobby-room-code" class="font-arcade text-lg sm:text-2xl text-yellow-300 tracking-widest bg-slate-950 px-3 py-1.5 rounded-xl border-2 border-yellow-400">------</span>
+                    <button id="btn-copy-code" class="arcade-btn px-3 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold flex items-center gap-1.5" title="Copiar código">
+                        <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+                        <span>COPIAR</span>
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <span id="lobby-player-count" class="px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-600 font-bold text-xs sm:text-sm text-emerald-400">
+                        1 / 6 Jugadores
+                    </span>
+                    <button id="btn-leave-lobby" class="arcade-btn px-3 py-2 rounded-xl bg-rose-600 text-white font-arcade text-[10px] sm:text-xs">
+                        SALIR
+                    </button>
+                </div>
+            </div>
+
+            <!-- Contenido Principal: Izquierda (6 Ranuras) | Derecha (Selector Personaje) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 flex-1">
+                <!-- 6 Espacios de Jugadores -->
+                <div class="lg:col-span-7 flex flex-col gap-2">
+                    <div class="flex flex-wrap items-center justify-between gap-1">
+                        <h3 class="font-arcade text-[10px] sm:text-xs text-blue-300">CORREDORES EN SALA (MÁX. 6)</h3>
+                        <span id="lobby-status-hint" class="text-xs text-amber-300 font-semibold">Esperando jugadores...</span>
+                    </div>
+                    <div id="lobby-slots-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                </div>
+
+                <!-- Selector de Personaje -->
+                <div class="lg:col-span-5 bg-slate-800/80 border-2 border-slate-700 rounded-2xl p-3.5 flex flex-col justify-between gap-3">
+                    <div>
+                        <h3 class="font-arcade text-[10px] sm:text-xs text-emerald-400 mb-2">ELIGE TU PERSONAJE</h3>
+                        <div id="lobby-char-picker" class="grid grid-cols-3 gap-2"></div>
+                    </div>
+
+                    <!-- Controles de Listo e Iniciar -->
+                    <div class="flex flex-col gap-2.5 pt-2 border-t border-slate-700">
+                        <button id="btn-toggle-ready" class="arcade-btn w-full py-3.5 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 font-arcade text-xs sm:text-sm">
+                            MARCARME LISTO
+                        </button>
+
+                        <button id="btn-start-race" class="hidden arcade-btn w-full py-3.5 rounded-xl bg-gradient-to-b from-yellow-300 to-amber-500 text-slate-950 font-arcade text-xs sm:text-sm">
+                            ¡INICIAR CARRERA!
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- OVERLAY CUENTA REGRESIVA (3, 2, 1, ¡GO!)                              -->
+    <!-- ===================================================================== -->
+    <div id="countdown-overlay" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center">
+        <div id="countdown-text" class="font-arcade text-6xl sm:text-8xl text-yellow-300 gold-title-shadow animate-bounce">
+            3
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- PANTALLA 6: ESCENARIO DE CARRERA + PANEL DE EJERCICIOS                -->
+    <!-- ===================================================================== -->
+    <section id="screen-race" class="hidden relative z-30 w-full h-full flex flex-col justify-between overflow-hidden">
+        <!-- PISTA HORIZONTAL SUPERIOR (GREEN HILL ZONE) -->
+        <div id="race-track-area" class="relative w-full h-[40%] sm:h-[43%] bg-gradient-to-b from-blue-600 via-sky-400 to-sky-200 border-b-4 border-slate-900 overflow-hidden flex flex-col justify-end">
+            <!-- Barra superior discreta -->
+            <div class="absolute top-2 left-2 right-2 z-30 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                    <button id="btn-race-sound" class="px-2.5 py-1.5 rounded-xl bg-slate-900/85 text-yellow-300 border-2 border-yellow-400 font-arcade text-[9px] sm:text-[10px]">
+                        🔊 AUDIO
+                    </button>
+                    <button id="btn-race-quit" class="px-2.5 py-1.5 rounded-xl bg-rose-700/90 text-white border-2 border-slate-900 font-arcade text-[9px] sm:text-[10px]">
+                        SALIR
+                    </button>
+                </div>
+
+                <!-- Indicador de progreso del 1 al 5 -->
+                <div class="px-3 py-1 rounded-xl bg-slate-900/90 border-2 border-yellow-400 text-yellow-300 font-arcade text-[9px] sm:text-xs shadow">
+                    TRAMO <span id="exercise-progress-badge">1</span> / 5
+                </div>
+            </div>
+
+            <!-- Anillos decorativos en el aire -->
+            <div class="hidden sm:flex absolute top-11 right-8 gap-3 opacity-90 pointer-events-none">
+                <div class="w-5 h-5 rounded-full border-4 border-yellow-400 ring-spin"></div>
+                <div class="w-5 h-5 rounded-full border-4 border-yellow-400 ring-spin" style="animation-delay:0.25s"></div>
+                <div class="w-5 h-5 rounded-full border-4 border-yellow-400 ring-spin" style="animation-delay:0.5s"></div>
+            </div>
+
+            <!-- Línea de Salida (Izquierda) -->
+            <div class="absolute bottom-8 left-4 sm:left-8 h-[72%] w-2.5 bg-white border-2 border-slate-900 z-10 flex flex-col justify-between">
+                <div class="w-8 h-4 -ml-2.5 bg-blue-600 border-2 border-slate-900 font-arcade text-[6px] text-white flex items-center justify-center">START</div>
+            </div>
+
+            <!-- Línea de Meta / Señal Goal (Derecha) -->
+            <div class="absolute bottom-8 right-6 sm:right-10 h-[72%] w-2.5 bg-yellow-400 border-2 border-slate-900 z-10 flex flex-col justify-between">
+                <div class="w-9 h-5 -ml-3 bg-red-600 border-2 border-slate-900 font-arcade text-[6px] text-yellow-300 flex items-center justify-center">GOAL</div>
+            </div>
+
+            <!-- Carriles independientes para hasta 6 participantes -->
+            <div id="race-lanes-container" class="relative w-full h-[76%] z-20 flex flex-col justify-end pb-0.5 px-4 sm:px-8"></div>
+
+            <!-- Suelo animado de Green Hill -->
+            <div class="w-full h-8 flex flex-col z-20 shrink-0">
+                <div class="ghz-grass-top !h-2.5"></div>
+                <div class="ghz-checkerboard scrolling-ground flex-1"></div>
+            </div>
+        </div>
+
+        <!-- PANEL INFERIOR DE EJERCICIOS -->
+        <div id="exercise-panel" class="relative w-full h-[60%] sm:h-[57%] bg-slate-950 flex flex-col items-center justify-center p-2.5 sm:p-5">
+            <!-- Estado de transición / choque / avance entre tramos -->
+            <div id="exercise-transition-state" class="hidden flex-col items-center justify-center text-center gap-3 px-4">
+                <div id="transition-badge" class="font-arcade text-base sm:text-2xl text-yellow-300 leading-relaxed">
+                    ¡A TODA VELOCIDAD!
+                </div>
+                <p id="transition-subtext" class="text-slate-300 text-xs sm:text-sm font-semibold"></p>
+            </div>
+
+            <!-- Contenedor de pregunta y 4 opciones -->
+            <div id="exercise-card" class="w-full max-w-3xl h-full flex flex-col justify-between gap-2.5 sm:gap-3.5">
+                <!-- Enunciado centrado y claramente legible -->
+                <div class="flex-1 bg-slate-900 border-4 border-blue-500 rounded-2xl p-3 sm:p-5 flex items-center justify-center text-center shadow-inner overflow-y-auto">
+                    <div id="question-math-display" class="text-white text-sm sm:text-xl md:text-2xl font-medium leading-relaxed"></div>
+                </div>
+
+                <!-- Cuatro opciones de respuesta A, B, C y D -->
+                <div id="options-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3 pb-1">
+                    <button data-opt-idx="0" class="option-btn arcade-btn bg-slate-800 hover:bg-blue-900 border-blue-400 text-white rounded-2xl p-2.5 sm:p-4 flex items-center gap-2.5 sm:gap-3 text-left">
+                        <span class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-blue-600 border-2 border-slate-950 font-arcade text-xs sm:text-sm text-yellow-300 flex items-center justify-center shrink-0">A</span>
+                        <span class="opt-math text-xs sm:text-lg font-bold overflow-x-auto"></span>
+                    </button>
+
+                    <button data-opt-idx="1" class="option-btn arcade-btn bg-slate-800 hover:bg-blue-900 border-blue-400 text-white rounded-2xl p-2.5 sm:p-4 flex items-center gap-2.5 sm:gap-3 text-left">
+                        <span class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-red-600 border-2 border-slate-950 font-arcade text-xs sm:text-sm text-yellow-300 flex items-center justify-center shrink-0">B</span>
+                        <span class="opt-math text-xs sm:text-lg font-bold overflow-x-auto"></span>
+                    </button>
+
+                    <button data-opt-idx="2" class="option-btn arcade-btn bg-slate-800 hover:bg-blue-900 border-blue-400 text-white rounded-2xl p-2.5 sm:p-4 flex items-center gap-2.5 sm:gap-3 text-left">
+                        <span class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-emerald-600 border-2 border-slate-950 font-arcade text-xs sm:text-sm text-yellow-300 flex items-center justify-center shrink-0">C</span>
+                        <span class="opt-math text-xs sm:text-lg font-bold overflow-x-auto"></span>
+                    </button>
+
+                    <button data-opt-idx="3" class="option-btn arcade-btn bg-slate-800 hover:bg-blue-900 border-blue-400 text-white rounded-2xl p-2.5 sm:p-4 flex items-center gap-2.5 sm:gap-3 text-left">
+                        <span class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-amber-500 border-2 border-slate-950 font-arcade text-xs sm:text-sm text-slate-950 flex items-center justify-center shrink-0">D</span>
+                        <span class="opt-math text-xs sm:text-lg font-bold overflow-x-auto"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- PANTALLA 7: VICTORIA / RESULTADOS FINALES                             -->
+    <!-- ===================================================================== -->
+    <section id="screen-winner" class="hidden fixed inset-0 z-50 bg-slate-950/92 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+        <div class="w-full max-w-xl bg-gradient-to-b from-blue-900 to-slate-900 border-4 border-yellow-400 rounded-3xl shadow-[0_12px_0_#111827] p-5 sm:p-7 text-center text-white flex flex-col items-center gap-3.5 relative overflow-y-auto max-h-[92vh]">
+            <!-- Anillos decorativos -->
+            <div class="flex gap-3">
+                <div class="w-6 h-6 rounded-full border-4 border-yellow-400 ring-spin"></div>
+                <div class="w-6 h-6 rounded-full border-4 border-yellow-400 ring-spin" style="animation-delay:0.2s"></div>
+                <div class="w-6 h-6 rounded-full border-4 border-yellow-400 ring-spin" style="animation-delay:0.4s"></div>
+            </div>
+
+            <h2 class="font-arcade text-base sm:text-xl text-yellow-300 gold-title-shadow leading-snug">
+                ¡FINISH! ¡TENEMOS UN GANADOR!
+            </h2>
+
+            <!-- Sprite del Personaje Ganador -->
+            <div id="winner-sprite-container" class="w-24 h-24 sm:w-32 sm:h-32 flex items-center justify-center anim-victory"></div>
+
+            <div class="bg-slate-950/85 border-2 border-yellow-400 rounded-2xl px-5 py-2.5 w-full">
+                <p id="winner-player-name" class="font-arcade text-sm sm:text-lg text-white">JUGADOR</p>
+                <p id="winner-char-name" class="text-xs font-bold text-yellow-300 uppercase mt-1">PERSONAJE</p>
+            </div>
+
+            <!-- Tabla de posiciones finales de todos los equipos -->
+            <div class="w-full bg-slate-950/75 border-2 border-slate-700 rounded-2xl p-3 text-left">
+                <h3 class="font-arcade text-[10px] sm:text-xs text-blue-300 mb-2">CLASIFICACIÓN FINAL DE LA CARRERA</h3>
+                <div id="winner-standings-list" class="flex flex-col gap-1.5 max-h-40 overflow-y-auto pr-1"></div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2.5 w-full mt-1">
+                <button id="btn-winner-rematch" class="hidden arcade-btn flex-1 py-3 px-4 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 font-arcade text-[10px] sm:text-xs">
+                    NUEVA CARRERA (SALA)
+                </button>
+                <button id="btn-winner-menu" class="arcade-btn flex-1 py-3 px-4 rounded-xl bg-gradient-to-b from-yellow-300 to-amber-500 text-slate-950 font-arcade text-[10px] sm:text-xs">
+                    VOLVER AL MENÚ
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- LÓGICA DE AUDIO, PERSONAJES, CÁLCULO VECTORIAL Y FIREBASE MULTIPLAYER -->
+    <!-- ===================================================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // =========================================================================
+        // 1. SISTEMA DE SONIDO ARCADE SINTETIZADO (TONE.JS)
+        // =========================================================================
+        class ArcadeAudio {
+            constructor() {
+                this.enabled = true;
+                this.initialized = false;
+                this.bgmLoop = null;
+                this.synth = null;
+                this.bassSynth = null;
+            }
+
+            async init() {
+                if (this.initialized) return;
+                try {
+                    await Tone.start();
+                    this.synth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: "square" },
+                        envelope: { attack: 0.01, decay: 0.12, sustain: 0.15, release: 0.2 },
+                        volume: -14
+                    }).toDestination();
+
+                    this.bassSynth = new Tone.Synth({
+                        oscillator: { type: "triangle" },
+                        envelope: { attack: 0.01, decay: 0.15, sustain: 0.2, release: 0.2 },
+                        volume: -12
+                    }).toDestination();
+
+                    const melodyNotes = [
+                        { time: "0:0", note: "C5", dur: "8n" },
+                        { time: "0:0:2", note: "A4", dur: "8n" },
+                        { time: "0:1", note: "C5", dur: "8n" },
+                        { time: "0:1:2", note: "B4", dur: "8n" },
+                        { time: "0:2", note: "C5", dur: "8n" },
+                        { time: "0:2:2", note: "B4", dur: "8n" },
+                        { time: "0:3", note: "G4", dur: "4n" },
+                        { time: "1:0", note: "A4", dur: "8n" },
+                        { time: "1:0:2", note: "E5", dur: "8n" },
+                        { time: "1:1", note: "D5", dur: "8n" },
+                        { time: "1:1:2", note: "C5", dur: "8n" },
+                        { time: "1:2", note: "B4", dur: "8n" },
+                        { time: "1:2:2", note: "C5", dur: "8n" },
+                        { time: "1:3", note: "G4", dur: "4n" }
+                    ];
+
+                    this.bgmLoop = new Tone.Part((time, val) => {
+                        if (this.enabled && this.synth) {
+                            this.synth.triggerAttackRelease(val.note, val.dur, time);
+                        }
+                    }, melodyNotes);
+                    this.bgmLoop.loop = true;
+                    this.bgmLoop.loopEnd = "2m";
+                    Tone.Transport.bpm.value = 138;
+                    this.initialized = true;
+                } catch (e) {
+                    // Audio esperando gesto táctil del usuario
+                }
+            }
+
+            async toggle() {
+                this.enabled = !this.enabled;
+                if (this.enabled) {
+                    await this.init();
+                    this.playRing();
+                } else {
+                    this.stopMusic();
+                }
+                return this.enabled;
+            }
+
+            async startMusic() {
+                if (!this.enabled) return;
+                await this.init();
+                if (this.bgmLoop && Tone.Transport.state !== "started") {
+                    Tone.Transport.start();
+                    this.bgmLoop.start(0);
+                }
+            }
+
+            stopMusic() {
+                if (this.bgmLoop && Tone.Transport.state === "started") {
+                    this.bgmLoop.stop();
+                    Tone.Transport.stop();
+                }
+            }
+
+            async playClick() {
+                if (!this.enabled) return;
+                await this.init();
+                this.synth?.triggerAttackRelease("E5", "32n");
+            }
+
+            async playRing() {
+                if (!this.enabled) return;
+                await this.init();
+                const now = Tone.now();
+                this.synth?.triggerAttackRelease("B5", "16n", now);
+                this.synth?.triggerAttackRelease("E6", "8n", now + 0.08);
+            }
+
+            async playDash() {
+                if (!this.enabled) return;
+                await this.init();
+                const now = Tone.now();
+                this.bassSynth?.triggerAttackRelease("C3", "16n", now);
+                this.bassSynth?.triggerAttackRelease("G3", "16n", now + 0.06);
+                this.bassSynth?.triggerAttackRelease("C4", "8n", now + 0.12);
+            }
+
+            async playHurt() {
+                if (!this.enabled) return;
+                await this.init();
+                const now = Tone.now();
+                this.synth?.triggerAttackRelease(["G4", "Db4"], "16n", now);
+                this.synth?.triggerAttackRelease(["E4", "Bb3"], "16n", now + 0.09);
+                this.synth?.triggerAttackRelease(["C4", "Gb3"], "8n", now + 0.18);
+            }
+
+            async playCountdown(isGo = false) {
+                if (!this.enabled) return;
+                await this.init();
+                this.synth?.triggerAttackRelease(isGo ? "C6" : "C5", isGo ? "4n" : "8n");
+            }
+
+            async playVictory() {
+                if (!this.enabled) return;
+                await this.init();
+                this.stopMusic();
+                const now = Tone.now();
+                const notes = ["C5", "E5", "G5", "C6", "G5", "C6"];
+                notes.forEach((n, i) => {
+                    this.synth?.triggerAttackRelease(n, i === 5 ? "2n" : "16n", now + i * 0.12);
+                });
+            }
+        }
+
+        const audio = new ArcadeAudio();
+
+        // =========================================================================
+        // 2. PERSONAJES DEL UNIVERSO SONIC (ARTE VECTORIAL SVG)
+        // =========================================================================
+        const CHARACTERS = [
+            {
+                id: "sonic",
+                name: "Sonic",
+                color: "#0055FF",
+                accent: "#FFD700",
+                svg: `
+                <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-[0_4px_3px_rgba(0,0,0,0.45)]">
+                    <path d="M52 22 L12 28 L38 42 L10 52 L38 58 L16 70 L48 68 Z" fill="#0044CC" stroke="#0A192F" stroke-width="3" stroke-linejoin="round"/>
+                    <ellipse cx="55" cy="64" rx="14" ry="17" fill="#0055FF" stroke="#0A192F" stroke-width="3"/>
+                    <ellipse cx="58" cy="65" rx="8" ry="11" fill="#FCD3A1"/>
+                    <circle cx="56" cy="36" r="20" fill="#0055FF" stroke="#0A192F" stroke-width="3"/>
+                    <polygon points="48,20 54,6 62,19" fill="#0055FF" stroke="#0A192F" stroke-width="3"/>
+                    <polygon points="51,19 54,10 59,18" fill="#FCD3A1"/>
+                    <ellipse cx="66" cy="43" rx="13" ry="8" fill="#FCD3A1" stroke="#0A192F" stroke-width="2.5"/>
+                    <ellipse cx="77" cy="40" rx="4" ry="2.5" fill="#0A192F"/>
+                    <path d="M56 26 C64 26, 72 30, 72 38 L56 38 Z" fill="#FFFFFF" stroke="#0A192F" stroke-width="2.5"/>
+                    <ellipse cx="66" cy="33" rx="2.5" ry="4.5" fill="#16A34A"/>
+                    <circle cx="66" cy="33" r="1.3" fill="#0A192F"/>
+                    <circle cx="43" cy="66" r="6.5" fill="#FFFFFF" stroke="#0A192F" stroke-width="2.5"/>
+                    <circle cx="70" cy="64" r="6.5" fill="#FFFFFF" stroke="#0A192F" stroke-width="2.5"/>
+                    <path d="M38 82 L54 82 L56 92 L34 92 Z" fill="#E60012" stroke="#0A192F" stroke-width="2.5"/>
+                    <rect x="38" y="85" width="16" height="3.5" fill="#FFFFFF"/>
+                    <path d="M56 82 L74 82 L77 92 L55 92 Z" fill="#E60012" stroke="#0A192F" stroke-width="2.5"/>
+                    <rect x="57" y="85" width="17" height="3.5" fill="#FFFFFF"/>
+                </svg>`
+            },
+            {
+                id: "tails",
+                name: "Tails",
+                color: "#F59E0B",
+                accent: "#FFFFFF",
+                svg: `
+                <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-[0_4px_3px_rgba(0,0,0,0.45)]">
+                    <path d="M44 68 C16 55, 8 72, 24 80 C34 84, 42 76, 46 72 Z" fill="#F59E0B" stroke="#0A192F" stroke-width="3"/>
+                    <path d="M15 68 C11 72, 16 79, 24 80 C21 74, 20 70, 15 68 Z" fill="#FFFFFF"/>
+                    <path d="M44 72 C14 75, 12 92, 30 92 C40 92, 45 82, 47 76 Z" fill="#D97706" stroke="#0A192F" stroke-width="3"/>
+                    <ellipse cx="56" cy="65" rx="13" ry="15" fill="#F59E0B" stroke="#0A192F" stroke-width="3"/>
+                    <ellipse cx="60" cy="66" rx="8" ry="10" fill="#FFFFFF"/>
+                    <circle cx="57" cy="38" r="19" fill="#F59E0B" stroke="#0A192F" stroke-width="3"/>
+                    <polygon points="42,24 44,6 55,20" fill="#F59E0B" stroke="#0A192F" stroke-width="3"/>
+                    <polygon points="58,20 68,6 71,24" fill="#F59E0B" stroke="#0A192F" stroke-width="3"/>
+                    <path d="M52 19 L46 11 L57 17 L56 9 L63 18" fill="#F59E0B" stroke="#0A192F" stroke-width="2"/>
+                    <ellipse cx="64" cy="44" rx="14" ry="8" fill="#FFFFFF" stroke="#0A192F" stroke-width="2.5"/>
+                    <circle cx="76" cy="41" r="2.5" fill="#0A192F"/>
+                    <ellipse cx="58" cy="34" rx="4" ry="6" fill="#FFFFFF" stroke="#0A192F" stroke-width="2"/>
+                    <ellipse cx="67" cy="34" rx="4" ry="6" fill="#FFFFFF" stroke="#0A192F" stroke-width="2"/>
+                    <circle cx="59" cy="34" r="2.2" fill="#0284C7"/>
+                    <circle cx="68" cy="34" r="2.2" fill="#0284C7"/>
+                    <circle cx="45" cy="66" r="6" fill="#FFFFFF" stroke="#0A192F" stroke-width="2.5"/>
+                    <circle cx="70" cy="65" r="6" fill="#FFFFFF" stroke="#0A192F" stroke-width="2.5"/>
+                    <path d="M42 82 L56 82 L57 92 L40 92 Z" fill="#E60012" stroke="#0A192F" stroke-width="2.5"/>
+                    <rect x="42" y="82" width="7" height="10" fill="#FFFFFF" stroke="#0A192F" stroke-width="2"/>
+                    <path d="M58 82 L73 82 L75 92 L57 92 Z" fill="#E60012" stroke="#0A192F" stroke-width="2.5"/>
+                    <rect x="58" y="82" width="7" height="10" fill="#FFFFFF" stroke="#0A192F" stroke-width="2"/>
+                </svg>`
+            },
+            {
+                id: "knuckles",
+                name: "Knuckles",
+                color: "#DC2626",
+                accent: "#10B981",
+                svg: `
+                <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-[0_4px_3px_rgba(0,0,0,0.45)]">
+                    <path d="M44 24 C24 28, 18 48, 22 66 L34 64 C32 50, 36 38, 46 34 Z" fill="#DC2626" stroke="#0A192F" stroke-width="3"/>
+                    <path d="M66 24 C80 30, 84 48, 80 64 L70 62 C72 48, 68 38, 60 34 Z" fill="#B91C1C" stroke="#0A192F" stroke-width="3"/>
+                    <ellipse cx="55" cy="63" rx="15" ry="18" fill="#DC2626" stroke="#0A192F" stroke-width="3"/>
+                    <path d="M48 54 C54 62, 62 62, 67 54 C64 65, 52 65, 48 54 Z" fill="#FFFFFF"/>
+                    <circle cx="56" cy="35" r="19" fill="#DC2626" stroke="#0A192F" stroke-width="3"/>
+                    <ellipse cx="65" cy="42" rx="13" ry="8" fill="#FCD3A1" stroke="#0A192F" stroke-width="2.5"/>
+                    <ellipse cx="76" cy="39" rx="3.5" ry="2.2" fill="#0A192F"/>
+                    <path d="M54 27 L71 30 L71 37 L54 37 Z" fill="#FFFFFF" stroke="#0A192F" stroke-width="2.5"/>
+                    <ellipse cx="64" cy="33" rx="2.5" ry="4" fill="#7E22CE"/>
+                    <circle cx="42" cy="65" r="8" fill="#FFFFFF" stroke="#0A192F" stroke-width="2.5"/>
+                    <polygon points="35,61 31,58 35,66" fill="#FFFFFF" stroke="#0A192F" stroke-width="2"/>
+                    <circle cx="71" cy="64" r="8" fill="#FFFFFF" stroke="#0A192F" stroke-width="2.5"/>
+                    <polygon points="78,60 83,58 78,66" fill="#FFFFFF" stroke="#0A192F" stroke-width="2"/>
+                    <path d="M39 82 L55 82 L56 92 L36 92 Z" fill="#E60012" stroke="#0A192F" stroke-width="2.5"/>
+                    <rect x="41" y="83" width="12" height="4" fill="#FACC15"/>
+                    <rect x="44" y="83" width="6" height="4" fill="#16A34A"/>
+                    <path d="M57 82 L75 82 L77 92 L56 92 Z" fill="#E60012" stroke="#0A192F" stroke-width="2.5"/>
+                    <rect x="59" y="83" width="12" height="4" fill="#FACC15"/>
+                </svg>`
+            },
+            {
+                id: "amy",
+                name: "Amy Rose",
+                color: "#EC4899",
+                accent: "#EF4444",
+                svg: `
+                <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-[0_4px_3px_rgba(0,0,0,0.45)]">
+                    <path d="M46 22 C28 26, 24 44, 28 56 L42 52 Z" fill="#EC4899" stroke="#0A192F" stroke-width="3"/>
+                    <polygon points="44,54 66,54 73,78 38,78" fill="#E60012" stroke="#0A192F" stroke-width="3" stroke-linejoin="round"/>
+                    <path d="M38 78 L73 78" stroke="#FFFFFF" stroke-width="4"/>
+                    <circle cx="56" cy="36" r="19" fill="#EC4899" stroke="#0A192F" stroke-width="3"/>
+                    <path d="M41 26 Q56 17 70 26" fill="none" stroke="#E60012" stroke-width="5" stroke-linecap="round"/>
+                    <polygon points="46,21 51,7 60,19" fill="#EC4899" stroke="#0A192F" stroke-width="2.5"/>
+                    <ellipse cx="65" cy="43" rx="12" ry="7.5" fill="#FCD3A1" stroke="#0A192F" stroke-width="2.5"/>
+                    <circle cx="75" cy="40" r="2.3" fill="#0A192F"/>
+                    <path d="M55 26 C63 26, 71 30, 71 38 L55 38 Z" fill="#FFFFFF" stroke="#0A192F" stroke-width="2.5"/>
+                    <ellipse cx="65" cy="33" rx="2.5" ry="4.5" fill="#16A34A"/>
+                    <circle cx="42" cy="64" r="6" fill="#FFFFFF" stroke="#0A192F" stroke-width="2.5"/>
+                    <rect x="39" y="57" width="7" height="3.5" fill="#FACC15" stroke="#0A192F" stroke-width="1.5"/>
+                    <circle cx="70" cy="63" r="6" fill="#FFFFFF" stroke="#0A192F" stroke-width="2.5"/>
+                    <rect x="66" y="56" width="7" height="3.5" fill="#FACC15" stroke="#0A192F" stroke-width="1.5"/>
+                    <path d="M43 79 L54 79 L55 92 L41 92 Z" fill="#E60012" stroke="#0A192F" stroke-width="2.5"/>
+                    <line x1="48" y1="79" x2="48" y2="92" stroke="#FFFFFF" stroke-width="2.5"/>
+                    <path d="M58 79 L70 79 L72 92 L57 92 Z" fill="#E60012" stroke="#0A192F" stroke-width="2.5"/>
+                    <line x1="64" y1="79" x2="64" y2="92" stroke="#FFFFFF" stroke-width="2.5"/>
+                </svg>`
+            },
+            {
+                id: "shadow",
+                name: "Shadow",
+                color: "#1E293B",
+                accent: "#EF4444",
+                svg: `
+                <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-[0_4px_3px_rgba(0,0,0,0.45)]">
+                    <path d="M50 22 L12 16 L36 38 L10 42 L36 52 L16 66 L48 64 Z" fill="#111827" stroke="#000000" stroke-width="3" stroke-linejoin="round"/>
+                    <path d="M44 24 L18 19 L34 30 Z" fill="#E60012"/>
+                    <path d="M36 41 L15 43 L32 48 Z" fill="#E60012"/>
+                    <ellipse cx="55" cy="64" rx="14" ry="17" fill="#111827" stroke="#000000" stroke-width="3"/>
+                    <path d="M50 53 L58 67 L66 53 Z" fill="#FFFFFF"/>
+                    <circle cx="56" cy="36" r="20" fill="#111827" stroke="#000000" stroke-width="3"/>
+                    <path d="M52 17 Q62 18 67 26 L56 26 Z" fill="#E60012"/>
+                    <polygon points="48,20 54,6 62,19" fill="#111827" stroke="#000000" stroke-width="3"/>
+                    <ellipse cx="66" cy="43" rx="13" ry="8" fill="#FCD3A1" stroke="#000000" stroke-width="2.5"/>
+                    <ellipse cx="77" cy="40" rx="4" ry="2.5" fill="#000000"/>
+                    <path d="M55 27 L72 30 L72 38 L55 38 Z" fill="#FFFFFF" stroke="#000000" stroke-width="2.5"/>
+                    <ellipse cx="66" cy="33" rx="2.5" ry="4.5" fill="#E60012"/>
+                    <circle cx="43" cy="66" r="6.5" fill="#FFFFFF" stroke="#000000" stroke-width="2.5"/>
+                    <rect x="39" y="59" width="8" height="3.5" fill="#FACC15" stroke="#000000" stroke-width="1.5"/>
+                    <circle cx="70" cy="64" r="6.5" fill="#FFFFFF" stroke="#000000" stroke-width="2.5"/>
+                    <rect x="66" y="57" width="8" height="3.5" fill="#FACC15" stroke="#000000" stroke-width="1.5"/>
+                    <path d="M38 82 L54 82 L56 92 L34 92 Z" fill="#E60012" stroke="#000000" stroke-width="2.5"/>
+                    <rect x="36" y="88" width="18" height="4" fill="#FACC15"/>
+                    <path d="M56 82 L74 82 L77 92 L55 92 Z" fill="#E60012" stroke="#000000" stroke-width="2.5"/>
+                    <rect x="56" y="88" width="20" height="4" fill="#FACC15"/>
+                </svg>`
+            },
+            {
+                id: "silver",
+                name: "Silver",
+                color: "#CBD5E1",
+                accent: "#06B6D4",
+                svg: `
+                <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-[0_4px_3px_rgba(0,0,0,0.45)]">
+                    <path d="M46 24 L26 8 L45 16 L46 3 L57 16 L74 6 L64 24 Z" fill="#E2E8F0" stroke="#0F172A" stroke-width="3" stroke-linejoin="round"/>
+                    <ellipse cx="55" cy="64" rx="14" ry="17" fill="#CBD5E1" stroke="#0F172A" stroke-width="3"/>
+                    <path d="M48 52 L57 68 L67 52 Z" fill="#FFFFFF"/>
+                    <circle cx="56" cy="36" r="19" fill="#CBD5E1" stroke="#0F172A" stroke-width="3"/>
+                    <ellipse cx="66" cy="43" rx="13" ry="8" fill="#FCD3A1" stroke="#0F172A" stroke-width="2.5"/>
+                    <ellipse cx="77" cy="40" rx="3.8" ry="2.3" fill="#0F172A"/>
+                    <path d="M55 27 C63 27, 71 30, 71 38 L55 38 Z" fill="#FFFFFF" stroke="#0F172A" stroke-width="2.5"/>
+                    <ellipse cx="65" cy="33" rx="2.5" ry="4.5" fill="#F59E0B"/>
+                    <circle cx="43" cy="66" r="6.5" fill="#FFFFFF" stroke="#0F172A" stroke-width="2.5"/>
+                    <circle cx="43" cy="66" r="2.8" fill="#06B6D4"/>
+                    <circle cx="70" cy="64" r="6.5" fill="#FFFFFF" stroke="#0F172A" stroke-width="2.5"/>
+                    <circle cx="70" cy="64" r="2.8" fill="#06B6D4"/>
+                    <path d="M38 82 L54 82 L56 92 L34 92 Z" fill="#0284C7" stroke="#0F172A" stroke-width="2.5"/>
+                    <rect x="40" y="83" width="12" height="4" fill="#22D3EE"/>
+                    <path d="M56 82 L74 82 L77 92 L55 92 Z" fill="#0284C7" stroke="#0F172A" stroke-width="2.5"/>
+                    <rect x="58" y="83" width="14" height="4" fill="#22D3EE"/>
+                </svg>`
+            }
+        ];
+
+        function getCharacterById(id) {
+            return CHARACTERS.find(c => c.id === id) || CHARACTERS[0];
+        }
+
+        // =========================================================================
+        // 3. BANCO DE EJERCICIOS DE DERIVADAS DIRECCIONALES (5 NIVELES EXACTOS)
+        // =========================================================================
+        const DIRECTIONAL_DERIVATIVE_BANK = {
+            // EJERCICIO 1: Vectores unitarios cardinales y funciones polinómicas
+            1: [
+                {
+                    id: "L1_1",
+                    questionLatex: "\\text{Calcula la derivada direccional de } f(x,y) = 3x^2 + 2y \\text{ en } P(1, 2) \\text{ en la dirección de } \\mathbf{u} = (1, 0).",
+                    optionsLatex: ["6", "2", "8", "3"],
+                    correctIndex: 0
+                },
+                {
+                    id: "L1_2",
+                    questionLatex: "\\text{Halla } D_{\\mathbf{u}}f(2, -1) \\text{ para } f(x,y) = 4x - 5y^2 \\text{ en la dirección } \\mathbf{u} = (0, 1).",
+                    optionsLatex: ["10", "-10", "4", "-5"],
+                    correctIndex: 0
+                },
+                {
+                    id: "L1_3",
+                    questionLatex: "\\text{Determina } D_{\\mathbf{u}}f(1, 1) \\text{ si } f(x,y) = x^3 + 4xy \\text{ y } \\mathbf{u} = (-1, 0).",
+                    optionsLatex: ["-7", "7", "4", "-4"],
+                    correctIndex: 0
+                }
+            ],
+            // EJERCICIO 2: Normalización de vectores (terna pitagórica 3, 4 -> norma 5)
+            2: [
+                {
+                    id: "L2_1",
+                    questionLatex: "\\text{Calcula } D_{\\mathbf{u}}f(1, 2) \\text{ para } f(x,y) = x^2 + xy \\text{ en la dirección del vector } \\mathbf{v} = (3, 4).",
+                    optionsLatex: ["\\frac{16}{5}", "16", "\\frac{14}{5}", "\\frac{11}{5}"],
+                    correctIndex: 0 // grad = (2x+y, x) = (4, 1). u = (3/5, 4/5) -> (12+4)/5 = 16/5
+                },
+                {
+                    id: "L2_2",
+                    questionLatex: "\\text{Halla la derivada direccional de } f(x,y) = 2x^2 - y^2 \\text{ en } P(2, 1) \\text{ hacia } \\mathbf{v} = (4, 3).",
+                    optionsLatex: ["\\frac{26}{5}", "\\frac{38}{5}", "26", "\\frac{14}{5}"],
+                    correctIndex: 0 // grad = (4x, -2y) = (8, -2). u = (4/5, 3/5) -> (32 - 6)/5 = 26/5
+                },
+                {
+                    id: "L2_3",
+                    questionLatex: "\\text{Calcula } D_{\\mathbf{u}}f(3, 1) \\text{ para } f(x,y) = x^2 - 3xy \\text{ en la dirección } \\mathbf{v} = (3, -4).",
+                    optionsLatex: ["\\frac{45}{5} = 9", "-9", "\\frac{27}{5}", "\\frac{18}{5}"],
+                    correctIndex: 0 // grad = (2x-3y, -3x) = (3, -9). u = (3/5, -4/5) -> (9 + 36)/5 = 45/5 = 9
+                }
+            ],
+            // EJERCICIO 3: Ángulos notables (theta = pi/3, pi/4, pi/6)
+            3: [
+                {
+                    id: "L3_1",
+                    questionLatex: "\\text{Halla } D_{\\mathbf{u}}f(1, 0) \\text{ para } f(x,y) = e^{2x}\\cos(y) \\text{ donde } \\mathbf{u} \\text{ forma un ángulo } \\theta = \\frac{\\pi}{3}.",
+                    optionsLatex: ["1", "\\sqrt{3}", "2", "\\frac{1}{2}"],
+                    correctIndex: 0 // grad = (2e^{2x}cos y, -e^{2x}sin y) en (1,0) es (2,0). u=(1/2, sqrt(3)/2) -> 2*(1/2) = 1
+                },
+                {
+                    id: "L3_2",
+                    questionLatex: "\\text{Calcula } D_{\\mathbf{u}}f(2, 2) \\text{ para } f(x,y) = x^2 + y^2 \\text{ con } \\mathbf{u} = \\left(\\cos\\frac{\\pi}{4}, \\sin\\frac{\\pi}{4}\\right).",
+                    optionsLatex: ["4\\sqrt{2}", "8", "2\\sqrt{2}", "4"],
+                    correctIndex: 0 // grad = (4, 4). u = (sqrt(2)/2, sqrt(2)/2) -> 4*sqrt(2)
+                },
+                {
+                    id: "L3_3",
+                    questionLatex: "\\text{Determina } D_{\\mathbf{u}}f(0, 1) \\text{ si } f(x,y) = 2x + 2\\sqrt{3}\\,y \\text{ y } \\theta = \\frac{\\pi}{6}.",
+                    optionsLatex: ["2\\sqrt{3}", "4", "\\sqrt{3}", "2"],
+                    correctIndex: 0 // grad = (2, 2sqrt(3)). u = (sqrt(3)/2, 1/2) -> sqrt(3) + sqrt(3) = 2sqrt(3)
+                }
+            ],
+            // EJERCICIO 4: Funciones logarítmicas, exponenciales y razón máxima de cambio
+            4: [
+                {
+                    id: "L4_1",
+                    questionLatex: "\\text{¿Cuál es la máxima razón de cambio de } f(x,y) = \\ln(x^2 + y^2) \\text{ en el punto } P(3, 4)?",
+                    optionsLatex: ["\\frac{2}{5}", "\\frac{1}{5}", "\\frac{2}{25}", "10"],
+                    correctIndex: 0 // grad = (2x/(x^2+y^2), 2y/(x^2+y^2)) = (6/25, 8/25). Norma = 10/25 = 2/5
+                },
+                {
+                    id: "L4_2",
+                    questionLatex: "\\text{Halla la máxima derivada direccional de } f(x,y) = x e^y \\text{ en el punto } P(2, 0).",
+                    optionsLatex: ["\\sqrt{5}", "3", "\\sqrt{2}", "5"],
+                    correctIndex: 0 // grad = (e^y, x e^y) = (1, 2). Norma = sqrt(1+4) = sqrt(5)
+                },
+                {
+                    id: "L4_3",
+                    questionLatex: "\\text{Calcula } D_{\\mathbf{u}}f(1, 2) \\text{ para } f(x,y) = \\ln(xy) \\text{ en la dirección de } \\mathbf{v} = (2, -1).",
+                    optionsLatex: ["\\frac{3}{2\\sqrt{5}}", "\\frac{5}{2\\sqrt{5}}", "\\frac{1}{\\sqrt{5}}", "\\frac{3}{5}"],
+                    correctIndex: 0 // grad = (1/x, 1/y) = (1, 1/2). u = (2/sqrt(5), -1/sqrt(5)) -> (2 - 1/2)/sqrt(5) = 3/(2sqrt(5))
+                }
+            ],
+            // EJERCICIO 5 (META FINAL): Derivada direccional en 3 variables f(x,y,z)
+            5: [
+                {
+                    id: "L5_1",
+                    questionLatex: "\\text{TRAMO FINAL: Calcula } D_{\\mathbf{u}}f(1, 2, -1) \\text{ para } f(x,y,z) = x^2y + yz^2 \\text{ hacia } \\mathbf{v} = (2, 1, -2).",
+                    optionsLatex: ["\\frac{18}{3} = 6", "\\frac{10}{3}", "6\\sqrt{3}", "\\frac{14}{3}"],
+                    correctIndex: 0 // fx=2xy=4, fy=x^2+z^2=2, fz=2yz=-4. |v|=3. (8 + 2 + 8)/3 = 18/3 = 6
+                },
+                {
+                    id: "L5_2",
+                    questionLatex: "\\text{TRAMO FINAL: Halla } D_{\\mathbf{u}}f(2, -1, 1) \\text{ para } f(x,y,z) = xyz + x^2 \\text{ en dirección } \\mathbf{v} = (1, 2, 2).",
+                    optionsLatex: ["\\frac{3}{3} = 1", "\\frac{7}{3}", "3", "-1"],
+                    correctIndex: 0 // fx=yz+2x = -1+4=3, fy=xz=2, fz=xy=-2. |v|=3. (3 + 4 - 4)/3 = 3/3 = 1
+                },
+                {
+                    id: "L5_3",
+                    questionLatex: "\\text{TRAMO FINAL: Calcula } D_{\\mathbf{u}}f(1, 1, 2) \\text{ para } f(x,y,z) = x^2 + 2y^2 - z^2 \\text{ hacia } \\mathbf{v} = (2, -2, 1).",
+                    optionsLatex: ["\\frac{-8}{3}", "\\frac{8}{3}", "-4", "\\frac{-4}{3}"],
+                    correctIndex: 0 // grad = (2x, 4y, -2z) = (2, 4, -4). |v|=3. (4 - 8 - 4)/3 = -8/3
+                }
+            ]
+        };
+
+        // =========================================================================
+        // 4. ESTADO GLOBAL Y CONFIGURACIÓN FIREBASE MULTIJUGADOR (6 JUGADORES)
+        // =========================================================================
+        const MAX_PLAYERS = 6;
+        const TOTAL_EXERCISES = 5;
+
+        const state = {
+            userId: null,
+            playerName: "",
+            roomCode: null,
+            roomData: null,
+            unsubscribeRoom: null,
+            selectedCharId: "sonic",
+            currentExerciseLevel: 1, // 1..5
+            roomExercises: [], // Exactamente 5 ejercicios fijos para toda la sala
+            currentOptionsShuffled: [],
+            isAnswering: false,
+            isStartingMatch: false,
+            countdownStartedForRoom: false,
+            winnerCelebrated: false,
+            playerStates: {} // { [uid]: 'idle' | 'run' | 'spindash' | 'hurt' | 'victory' }
+        };
+
+        // Inicialización de Firebase con soporte para entorno Canvas y fallback seguro
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'sonic-directional-dash';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+        let db = null;
+        let auth = null;
+        let firebaseReady = false;
+
+        async function initFirebase() {
+            const statusText = document.getElementById("connection-status-text");
+            const statusDot = document.getElementById("connection-dot");
+
+            if (!firebaseConfig) {
+                statusText.textContent = "Error: Configuración de red no disponible";
+                statusDot.className = "w-2 h-2 rounded-full bg-rose-500";
+                return;
+            }
+
+            try {
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        state.userId = user.uid;
+                        firebaseReady = true;
+                        statusText.textContent = "Servidores en línea (Salas hasta 6 jugadores)";
+                        statusDot.className = "w-2 h-2 rounded-full bg-emerald-400 animate-pulse";
+                    }
+                });
+            } catch (err) {
+                console.error("Error de autenticación:", err);
+                statusText.textContent = "Reconectando servidores...";
+                statusDot.className = "w-2 h-2 rounded-full bg-rose-500";
+            }
+        }
+
+        // Ruta estricta según reglas de seguridad: /artifacts/{appId}/public/data/rooms/{roomCode}
+        function getRoomDocRef(code) {
+            return doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+        }
+
+        // =========================================================================
+        // 5. UTILIDADES UI, TOASTS Y NAVEGACIÓN DE PANTALLAS
+        // =========================================================================
+        function showToast(message, type = "info") {
+            const container = document.getElementById("toast-container");
+            const toast = document.createElement("div");
+            const colors = {
+                info: "bg-slate-900 border-blue-400 text-white",
+                success: "bg-emerald-950 border-emerald-400 text-emerald-200",
+                error: "bg-rose-950 border-rose-400 text-rose-200",
+                warning: "bg-amber-950 border-yellow-400 text-yellow-200"
+            };
+            toast.className = `px-4 py-2.5 rounded-2xl border-2 shadow-xl font-bold text-xs sm:text-sm text-center transition-all duration-300 ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = "0";
+                toast.style.transform = "translateY(-10px)";
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        function showScreen(screenId) {
+            const screens = [
+                "screen-main-menu",
+                "screen-howto",
+                "screen-characters-gallery",
+                "screen-multiplayer",
+                "screen-lobby",
+                "screen-race"
+            ];
+            screens.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.toggle("hidden", id !== screenId);
+            });
+        }
+
+        function generateRoomCode() {
+            const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+            let code = "";
+            for (let i = 0; i < 6; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return code;
+        }
+
+        // Genera los 5 ejercicios exactos para una partida (1 por nivel, sin repetición)
+        function generateFiveMatchExercises() {
+            const selected = [];
+            for (let level = 1; level <= TOTAL_EXERCISES; level++) {
+                const pool = DIRECTIONAL_DERIVATIVE_BANK[level];
+                const chosen = pool[Math.floor(Math.random() * pool.length)];
+                selected.push({
+                    level,
+                    id: chosen.id,
+                    questionLatex: chosen.questionLatex,
+                    optionsLatex: chosen.optionsLatex,
+                    correctIndex: chosen.correctIndex
+                });
+            }
+            return selected;
+        }
+
+        // =========================================================================
+        // 6. GALERÍA DE PERSONAJES
+        // =========================================================================
+        function renderCharactersGallery(animClass = "idle") {
+            const grid = document.getElementById("gallery-grid");
+            grid.innerHTML = "";
+            CHARACTERS.forEach(char => {
+                const card = document.createElement("div");
+                card.className = "bg-slate-800/90 border-2 border-slate-600 rounded-2xl p-3 flex flex-col items-center gap-2";
+                card.innerHTML = `
+                    <div class="w-20 h-20 sm:w-24 sm:h-24 flex items-center justify-center anim-${animClass}">
+                        ${char.svg}
+                    </div>
+                    <span class="font-arcade text-xs text-white">${char.name}</span>
+                    <span class="w-12 h-1.5 rounded-full" style="background:${char.color}"></span>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // =========================================================================
+        // 7. GESTIÓN DE SALA MULTIJUGADOR (CAPACIDAD 6 JUGADORES + RECONEXIÓN)
+        // =========================================================================
+        function getValidPlayerName() {
+            const input = document.getElementById("input-player-name");
+            let name = (input.value || "").trim();
+            if (!name) {
+                name = "Corredor" + Math.floor(10 + Math.random() * 89);
+                input.value = name;
+            }
+            state.playerName = name.substring(0, 14);
+            return state.playerName;
+        }
+
+        // Evita duplicados: busca un personaje libre si el preferido ya está tomado
+        function pickAvailableCharacter(playersMap, preferredId) {
+            const taken = new Set(Object.values(playersMap || {}).map(p => p.charId));
+            if (!taken.has(preferredId)) return preferredId;
+            const free = CHARACTERS.find(c => !taken.has(c.id));
+            return free ? free.id : preferredId;
+        }
+
+        async function createRoom() {
+            if (!firebaseReady || !state.userId) {
+                showToast("Esperando conexión con el servidor...", "warning");
+                return;
+            }
+            const btn = document.getElementById("btn-create-room");
+            btn.disabled = true;
+
+            try {
+                const name = getValidPlayerName();
+                const code = generateRoomCode();
+                const roomRef = getRoomDocRef(code);
+                const exercises = generateFiveMatchExercises();
+
+                const initialRoomData = {
+                    code,
+                    hostId: state.userId,
+                    status: "lobby", // 'lobby' | 'countdown' | 'racing' | 'finished'
+                    maxPlayers: MAX_PLAYERS,
+                    winnerId: null,
+                    winnerName: null,
+                    winnerCharId: null,
+                    exercises,
+                    createdAt: Date.now(),
+                    players: {
+                        [state.userId]: {
+                            uid: state.userId,
+                            name,
+                            charId: state.selectedCharId,
+                            ready: false,
+                            progress: 0, // 0..5 ejercicios resueltos
+                            joinedAt: Date.now(),
+                            lastSeen: Date.now()
+                        }
+                    }
+                };
+
+                await setDoc(roomRef, initialRoomData);
+                state.roomCode = code;
+                subscribeToRoom(code);
+                showScreen("screen-lobby");
+                showToast(`Sala ${code} creada (Capacidad: 6 jugadores)`, "success");
+            } catch (err) {
+                console.error("Error al crear sala:", err);
+                showToast("No se pudo crear la sala. Intenta de nuevo.", "error");
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function joinRoom() {
+            if (!firebaseReady || !state.userId) {
+                showToast("Esperando conexión con el servidor...", "warning");
+                return;
+            }
+
+            const codeInput = document.getElementById("input-room-code");
+            const errorMsg = document.getElementById("join-error-msg");
+            const btn = document.getElementById("btn-join-room");
+
+            const code = (codeInput.value || "").trim().toUpperCase();
+            errorMsg.classList.add("hidden");
+
+            if (code.length < 4) {
+                errorMsg.textContent = "Ingresa el código válido de la sala.";
+                errorMsg.classList.remove("hidden");
+                return;
+            }
+
+            btn.disabled = true;
+            const name = getValidPlayerName();
+            const roomRef = getRoomDocRef(code);
+
+            try {
+                // Transacción atómica: garantiza hasta 6 jugadores reales simultáneos sin sobrescrituras
+                await runTransaction(db, async (transaction) => {
+                    const snap = await transaction.get(roomRef);
+                    if (!snap.exists()) {
+                        throw new Error("ROOM_NOT_FOUND");
+                    }
+
+                    const data = snap.data();
+                    const players = { ...(data.players || {}) };
+                    const playerIds = Object.keys(players);
+                    const alreadyInRoom = Boolean(players[state.userId]);
+
+                    // Permitir reconexión del mismo usuario sin ocupar un nuevo cupo
+                    if (!alreadyInRoom && playerIds.length >= MAX_PLAYERS) {
+                        throw new Error("ROOM_FULL");
+                    }
+
+                    if (!alreadyInRoom && data.status !== "lobby") {
+                        throw new Error("RACE_IN_PROGRESS");
+                    }
+
+                    if (alreadyInRoom) {
+                        // Reconexión limpia: conserva su progreso y personaje sin duplicar jugador
+                        players[state.userId] = {
+                            ...players[state.userId],
+                            name: name || players[state.userId].name,
+                            lastSeen: Date.now()
+                        };
+                    } else {
+                        const assignedChar = pickAvailableCharacter(players, state.selectedCharId);
+                        state.selectedCharId = assignedChar;
+                        players[state.userId] = {
+                            uid: state.userId,
+                            name,
+                            charId: assignedChar,
+                            ready: false,
+                            progress: 0,
+                            joinedAt: Date.now(),
+                            lastSeen: Date.now()
+                        };
+                    }
+
+                    transaction.update(roomRef, { players });
+                });
+
+                state.roomCode = code;
+                subscribeToRoom(code);
+                showToast(`Conectado a la sala ${code}`, "success");
+            } catch (err) {
+                let msg = "No se pudo conectar a la sala. Verifica tu conexión.";
+                if (err.message === "ROOM_NOT_FOUND") {
+                    msg = "La sala no existe. Verifica el código ingresado.";
+                } else if (err.message === "ROOM_FULL") {
+                    msg = "SALA LLENA: Ya hay 6 de 6 jugadores conectados.";
+                } else if (err.message === "RACE_IN_PROGRESS") {
+                    msg = "La carrera ya comenzó en esta sala.";
+                }
+                errorMsg.textContent = msg;
+                errorMsg.classList.remove("hidden");
+                showToast(msg, "error");
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // Suscripción en tiempo real al documento de la sala
+        function subscribeToRoom(code) {
+            if (state.unsubscribeRoom) {
+                state.unsubscribeRoom();
+                state.unsubscribeRoom = null;
+            }
+
+            const roomRef = getRoomDocRef(code);
+            state.unsubscribeRoom = onSnapshot(roomRef, (snapshot) => {
+                if (!snapshot.exists()) {
+                    showToast("La sala fue cerrada por el anfitrión.", "warning");
+                    cleanupRoomState();
+                    showScreen("screen-main-menu");
+                    return;
+                }
+
+                const data = snapshot.data();
+                state.roomData = data;
+                state.roomExercises = data.exercises || [];
+
+                const players = data.players || {};
+                const me = players[state.userId];
+                if (!me) {
+                    // Si el usuario fue removido, volver al menú
+                    cleanupRoomState();
+                    showScreen("screen-main-menu");
+                    return;
+                }
+
+                state.selectedCharId = me.charId;
+
+                // Sincronizar según estado de la partida
+                if (data.status === "lobby") {
+                    state.countdownStartedForRoom = false;
+                    state.winnerCelebrated = false;
+                    document.getElementById("countdown-overlay").classList.add("hidden");
+                    document.getElementById("screen-winner").classList.add("hidden");
+                    showScreen("screen-lobby");
+                    renderLobby(data);
+                } else if (data.status === "countdown") {
+                    showScreen("screen-race");
+                    renderRaceTrack(data);
+                    if (!state.countdownStartedForRoom) {
+                        state.countdownStartedForRoom = true;
+                        runCountdownSequence(data.hostId === state.userId);
+                    }
+                } else if (data.status === "racing") {
+                    document.getElementById("countdown-overlay").classList.add("hidden");
+                    showScreen("screen-race");
+                    renderRaceTrack(data);
+
+                    // Sincronizar ejercicio actual del jugador (1 al 5) sin repetición infinita
+                    const targetLevel = Math.min((me.progress || 0) + 1, TOTAL_EXERCISES);
+                    if (state.currentExerciseLevel !== targetLevel && !state.isAnswering) {
+                        state.currentExerciseLevel = targetLevel;
+                        renderCurrentExercise();
+                    } else if (!document.getElementById("question-math-display").innerHTML) {
+                        state.currentExerciseLevel = targetLevel;
+                        renderCurrentExercise();
+                    }
+                } else if (data.status === "finished") {
+                    document.getElementById("countdown-overlay").classList.add("hidden");
+                    showScreen("screen-race");
+                    renderRaceTrack(data);
+                    showWinnerScreen(data);
+                }
+            }, (error) => {
+                console.error("Error en sincronización en tiempo real:", error);
+                showToast("Reconectando sincronización de sala...", "warning");
+            });
+        }
+
+        function cleanupRoomState() {
+            if (state.unsubscribeRoom) {
+                state.unsubscribeRoom();
+                state.unsubscribeRoom = null;
+            }
+            audio.stopMusic();
+            state.roomCode = null;
+            state.roomData = null;
+            state.currentExerciseLevel = 1;
+            state.isAnswering = false;
+            state.isStartingMatch = false;
+            state.countdownStartedForRoom = false;
+            state.winnerCelebrated = false;
+            document.getElementById("screen-winner").classList.add("hidden");
+            document.getElementById("countdown-overlay").classList.add("hidden");
+        }
+
+        async function leaveRoom() {
+            const code = state.roomCode;
+            const uid = state.userId;
+            const data = state.roomData;
+            cleanupRoomState();
+            showScreen("screen-main-menu");
+
+            if (!code || !uid || !db) return;
+            const roomRef = getRoomDocRef(code);
+
+            try {
+                await runTransaction(db, async (transaction) => {
+                    const snap = await transaction.get(roomRef);
+                    if (!snap.exists()) return;
+                    const current = snap.data();
+                    const players = { ...(current.players || {}) };
+                    delete players[uid];
+
+                    const remainingIds = Object.keys(players);
+                    if (remainingIds.length === 0) {
+                        transaction.delete(roomRef);
+                    } else {
+                        // Si se fue el anfitrión, transferir el mando al siguiente jugador
+                        const newHostId = current.hostId === uid ? remainingIds[0] : current.hostId;
+                        transaction.update(roomRef, {
+                            players,
+                            hostId: newHostId
+                        });
+                    }
+                });
+            } catch (e) {
+                console.warn("Salida de sala procesada:", e);
+            }
+        }
+
+        // =========================================================================
+        // 8. RENDERIZADO Y CONTROLES DEL LOBBY (6 RANURAS SIMULTÁNEAS)
+        // =========================================================================
+        function renderLobby(data) {
+            document.getElementById("lobby-room-code").textContent = data.code;
+
+            const playersList = Object.values(data.players || {}).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+            const count = playersList.length;
+            const isHost = data.hostId === state.userId;
+            const me = data.players?.[state.userId];
+
+            document.getElementById("lobby-player-count").textContent = `${count} / ${MAX_PLAYERS} Jugadores`;
+
+            // Renderizar las 6 ranuras del lobby
+            const slotsGrid = document.getElementById("lobby-slots-grid");
+            slotsGrid.innerHTML = "";
+
+            for (let i = 0; i < MAX_PLAYERS; i++) {
+                const player = playersList[i];
+                const slot = document.createElement("div");
+
+                if (player) {
+                    const char = getCharacterById(player.charId);
+                    const isMe = player.uid === state.userId;
+                    const isSlotHost = player.uid === data.hostId;
+
+                    slot.className = `p-2.5 rounded-2xl border-2 flex items-center justify-between gap-2 transition-all ${
+                        player.ready
+                            ? "bg-emerald-950/75 border-emerald-400"
+                            : "bg-slate-800/90 border-slate-600"
+                    }`;
+
+                    slot.innerHTML = `
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-11 h-11 shrink-0 anim-idle">${char.svg}</div>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="font-bold text-xs sm:text-sm text-white truncate">${escapeHtml(player.name)}</span>
+                                    ${isMe ? '<span class="px-1.5 py-0.5 rounded bg-blue-600 text-[9px] font-bold">TÚ</span>' : ''}
+                                </div>
+                                <div class="text-[11px] text-slate-300 flex items-center gap-1.5">
+                                    <span>${char.name}</span>
+                                    ${isSlotHost ? '<span class="text-yellow-300 font-bold">★ ANFITRIÓN</span>' : ''}
+                                </div>
+                            </div>
+                        </div>
+                        <span class="px-2 py-1 rounded-lg font-arcade text-[9px] shrink-0 ${
+                            player.ready
+                                ? "bg-emerald-500 text-slate-950"
+                                : "bg-slate-700 text-slate-300"
+                        }">
+                            ${player.ready ? "LISTO" : "ESPERA"}
+                        </span>
+                    `;
+                } else {
+                    slot.className = "p-2.5 rounded-2xl border-2 border-dashed border-slate-700 bg-slate-950/50 flex items-center justify-center text-slate-500 text-xs font-bold min-h-[64px]";
+                    slot.textContent = `Cupo ${i + 1} disponible`;
+                }
+
+                slotsGrid.appendChild(slot);
+            }
+
+            // Renderizar selector de personajes (6 personajes)
+            const picker = document.getElementById("lobby-char-picker");
+            picker.innerHTML = "";
+            const takenByOthers = new Set(
+                playersList.filter(p => p.uid !== state.userId).map(p => p.charId)
+            );
+
+            CHARACTERS.forEach(char => {
+                const isSelected = me?.charId === char.id;
+                const isTaken = takenByOthers.has(char.id);
+
+                const btn = document.createElement("button");
+                btn.disabled = isTaken || me?.ready;
+                btn.className = `p-2 rounded-xl border-2 flex flex-col items-center gap-1 transition-all ${
+                    isSelected
+                        ? "bg-blue-900/90 border-yellow-400 scale-105 shadow-md"
+                        : isTaken
+                            ? "bg-slate-950/60 border-slate-800 opacity-40 cursor-not-allowed"
+                            : "bg-slate-900 border-slate-700 hover:border-blue-400"
+                }`;
+
+                btn.innerHTML = `
+                    <div class="w-11 h-11 sm:w-12 sm:h-12">${char.svg}</div>
+                    <span class="font-bold text-[10px] text-white truncate w-full text-center">${char.name}</span>
+                `;
+
+                btn.addEventListener("click", () => selectCharacterInLobby(char.id));
+                picker.appendChild(btn);
+            });
+
+            // Botón de Listo
+            const readyBtn = document.getElementById("btn-toggle-ready");
+            if (me?.ready) {
+                readyBtn.textContent = "CANCELAR LISTO";
+                readyBtn.className = "arcade-btn w-full py-3.5 rounded-xl bg-gradient-to-b from-slate-500 to-slate-700 text-white font-arcade text-xs sm:text-sm";
+            } else {
+                readyBtn.textContent = "MARCARME LISTO";
+                readyBtn.className = "arcade-btn w-full py-3.5 rounded-xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 font-arcade text-xs sm:text-sm";
+            }
+
+            // Botón de Iniciar Carrera (solo visible para el anfitrión)
+            const startBtn = document.getElementById("btn-start-race");
+            const hint = document.getElementById("lobby-status-hint");
+            const allReady = playersList.length >= 1 && playersList.every(p => p.ready);
+
+            if (isHost) {
+                startBtn.classList.remove("hidden");
+                startBtn.disabled = !allReady || state.isStartingMatch;
+                if (count < 2) {
+                    hint.textContent = allReady
+                        ? "Listo para iniciar (o espera más jugadores)"
+                        : "Marca LISTO para poder iniciar";
+                } else {
+                    hint.textContent = allReady
+                        ? "¡Todos listos! Inicia la carrera"
+                        : "Esperando que todos marquen LISTO";
+                }
+            } else {
+                startBtn.classList.add("hidden");
+                hint.textContent = allReady
+                    ? "Esperando que el anfitrión inicie..."
+                    : "Marca LISTO cuando elijas tu personaje";
+            }
+        }
+
+        async function selectCharacterInLobby(charId) {
+            if (!state.roomCode || !state.userId || !db) return;
+            audio.playClick();
+            const roomRef = getRoomDocRef(state.roomCode);
+
+            try {
+                await runTransaction(db, async (transaction) => {
+                    const snap = await transaction.get(roomRef);
+                    if (!snap.exists()) return;
+                    const data = snap.data();
+                    const players = { ...(data.players || {}) };
+                    if (!players[state.userId] || players[state.userId].ready) return;
+
+                    // Verificar que otro jugador no lo haya tomado justo en el mismo instante
+                    const taken = Object.values(players).some(p => p.uid !== state.userId && p.charId === charId);
+                    if (taken) {
+                        throw new Error("CHAR_TAKEN");
+                    }
+
+                    players[state.userId] = {
+                        ...players[state.userId],
+                        charId
+                    };
+                    transaction.update(roomRef, { players });
+                });
+            } catch (e) {
+                if (e.message === "CHAR_TAKEN") {
+                    showToast("Otro jugador acaba de elegir ese personaje.", "warning");
+                }
+            }
+        }
+
+        async function toggleReadyInLobby() {
+            if (!state.roomCode || !state.userId || !db) return;
+            audio.playRing();
+            const roomRef = getRoomDocRef(state.roomCode);
+
+            try {
+                await runTransaction(db, async (transaction) => {
+                    const snap = await transaction.get(roomRef);
+                    if (!snap.exists()) return;
+                    const data = snap.data();
+                    const players = { ...(data.players || {}) };
+                    if (!players[state.userId]) return;
+
+                    players[state.userId] = {
+                        ...players[state.userId],
+                        ready: !players[state.userId].ready
+                    };
+                    transaction.update(roomRef, { players });
+                });
+            } catch (e) {
+                console.error("Error cambiando estado listo:", e);
+            }
+        }
+
+        async function startMatchAsHost() {
+            if (!state.roomCode || !state.userId || state.isStartingMatch) return;
+            state.isStartingMatch = true;
+            const roomRef = getRoomDocRef(state.roomCode);
+
+            try {
+                await runTransaction(db, async (transaction) => {
+                    const snap = await transaction.get(roomRef);
+                    if (!snap.exists()) return;
+                    const data = snap.data();
+                    if (data.hostId !== state.userId || data.status !== "lobby") return;
+
+                    const players = { ...(data.players || {}) };
+                    Object.keys(players).forEach(uid => {
+                        players[uid] = { ...players[uid], progress: 0 };
+                    });
+
+                    // Generar los 5 ejercicios únicos de la partida
+                    const freshExercises = generateFiveMatchExercises();
+
+                    transaction.update(roomRef, {
+                        status: "countdown",
+                        winnerId: null,
+                        winnerName: null,
+                        winnerCharId: null,
+                        exercises: freshExercises,
+                        players
+                    });
+                });
+            } catch (e) {
+                console.error("Error al iniciar partida:", e);
+            } finally {
+                state.isStartingMatch = false;
+            }
+        }
+
+        // =========================================================================
+        // 9. CUENTA REGRESIVA Y PISTA DE CARRERA DE 6 CARRILES SINCRONIZADOS
+        // =========================================================================
+        function runCountdownSequence(isHost) {
+            const overlay = document.getElementById("countdown-overlay");
+            const textEl = document.getElementById("countdown-text");
+            overlay.classList.remove("hidden");
+
+            const steps = ["3", "2", "1", "¡GO!"];
+            let idx = 0;
+
+            const tick = async () => {
+                if (!state.roomData || state.roomData.status === "lobby") {
+                    overlay.classList.add("hidden");
+                    return;
+                }
+
+                const label = steps[idx];
+                textEl.textContent = label;
+                audio.playCountdown(label === "¡GO!");
+
+                if (idx < steps.length - 1) {
+                    idx++;
+                    setTimeout(tick, 850);
+                } else {
+                    setTimeout(async () => {
+                        overlay.classList.add("hidden");
+                        audio.startMusic();
+                        if (isHost && state.roomCode && state.roomData?.status === "countdown") {
+                            try {
+                                await updateDoc(getRoomDocRef(state.roomCode), { status: "racing" });
+                            } catch (e) {
+                                console.warn("Transición a racing:", e);
+                            }
+                        }
+                    }, 650);
+                }
+            };
+
+            tick();
+        }
+
+        function renderRaceTrack(data) {
+            const container = document.getElementById("race-lanes-container");
+            const playersList = Object.values(data.players || {}).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+            const totalLanes = Math.max(playersList.length, 1);
+
+            container.innerHTML = "";
+
+            playersList.forEach((player, index) => {
+                const char = getCharacterById(player.charId);
+                const isMe = player.uid === state.userId;
+                const progress = Math.min(Math.max(player.progress || 0, 0), TOTAL_EXERCISES);
+
+                // Porcentaje real de avance en la pista: 0% en salida -> 86% en línea de meta
+                const leftPercent = (progress / TOTAL_EXERCISES) * 86;
+
+                // Animación activa del personaje
+                let animClass = data.status === "racing" ? "anim-run" : "anim-idle";
+                if (data.status === "finished" && data.winnerId === player.uid) {
+                    animClass = "anim-victory";
+                } else if (state.playerStates[player.uid]) {
+                    animClass = `anim-${state.playerStates[player.uid]}`;
+                }
+
+                const lane = document.createElement("div");
+                lane.className = "relative w-full flex items-center border-b border-blue-900/20 last:border-b-0";
+                lane.style.height = `${100 / totalLanes}%`;
+
+                lane.innerHTML = `
+                    <!-- Marcas de tramos 1 al 5 en el carril -->
+                    <div class="absolute inset-x-0 flex justify-between px-4 pointer-events-none opacity-35">
+                        <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-yellow-300"></span>
+                    </div>
+
+                    <!-- Corredor desplazándose por la pista -->
+                    <div class="racer-runner absolute bottom-0 flex items-center gap-1 z-20" style="left: ${leftPercent}%;">
+                        <div class="w-9 h-9 sm:w-12 sm:h-12 ${animClass}">
+                            ${char.svg}
+                        </div>
+                        <span class="px-1.5 py-0.5 rounded-md text-[9px] sm:text-[10px] font-bold shadow border whitespace-nowrap ${
+                            isMe
+                                ? "bg-yellow-300 text-slate-950 border-slate-950"
+                                : "bg-slate-900/85 text-white border-white/30"
+                        }">
+                            ${escapeHtml(player.name)} (${progress}/5)
+                        </span>
+                    </div>
+                `;
+
+                container.appendChild(lane);
+            });
+        }
+
+        // =========================================================================
+        // 10. LÓGICA DE LOS 5 EJERCICIOS (SIN BUCLE INFINITO Y CON VALIDACIÓN)
+        // =========================================================================
+        function renderCurrentExercise() {
+            const card = document.getElementById("exercise-card");
+            const transState = document.getElementById("exercise-transition-state");
+            const progressBadge = document.getElementById("exercise-progress-badge");
+
+            const level = Math.min(Math.max(state.currentExerciseLevel, 1), TOTAL_EXERCISES);
+            progressBadge.textContent = String(level);
+
+            const exercise = state.roomExercises[level - 1] || DIRECTIONAL_DERIVATIVE_BANK[level][0];
+
+            // Barajar las 4 opciones manteniendo referencia a la correcta
+            const indexedOptions = exercise.optionsLatex.map((latex, idx) => ({
+                latex,
+                isCorrect: idx === exercise.correctIndex
+            }));
+
+            for (let i = indexedOptions.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [indexedOptions[i], indexedOptions[j]] = [indexedOptions[j], indexedOptions[i]];
+            }
+            state.currentOptionsShuffled = indexedOptions;
+
+            // Renderizar enunciado con KaTeX
+            const questionEl = document.getElementById("question-math-display");
+            try {
+                katex.render(exercise.questionLatex, questionEl, {
+                    throwOnError: false,
+                    displayMode: false
+                });
+            } catch (e) {
+                questionEl.textContent = exercise.questionLatex;
+            }
+
+            // Renderizar botones A, B, C, D
+            const optionBtns = document.querySelectorAll(".option-btn");
+            optionBtns.forEach((btn, idx) => {
+                btn.disabled = false;
+                btn.classList.remove("bg-emerald-700", "border-emerald-300", "bg-rose-800", "border-rose-400");
+                btn.classList.add("bg-slate-800", "border-blue-400");
+
+                const mathSpan = btn.querySelector(".opt-math");
+                const optData = indexedOptions[idx];
+                try {
+                    katex.render(optData.latex, mathSpan, { throwOnError: false });
+                } catch (e) {
+                    mathSpan.textContent = optData.latex;
+                }
+            });
+
+            transState.classList.add("hidden");
+            card.classList.remove("hidden");
+        }
+
+        function showExerciseTransition(title, subtext, colorClass = "text-yellow-300") {
+            const card = document.getElementById("exercise-card");
+            const transState = document.getElementById("exercise-transition-state");
+            const badge = document.getElementById("transition-badge");
+            const sub = document.getElementById("transition-subtext");
+
+            badge.className = `font-arcade text-base sm:text-2xl ${colorClass} leading-relaxed`;
+            badge.textContent = title;
+            sub.textContent = subtext;
+
+            card.classList.add("hidden");
+            transState.classList.remove("hidden");
+            transState.classList.add("flex");
+        }
+
+        async function handleOptionSelection(optionIdx) {
+            if (state.isAnswering || !state.roomData || state.roomData.status !== "racing") return;
+            state.isAnswering = true;
+
+            const chosen = state.currentOptionsShuffled[optionIdx];
+            const optionBtns = document.querySelectorAll(".option-btn");
+            optionBtns.forEach(b => (b.disabled = true));
+
+            const selectedBtn = optionBtns[optionIdx];
+            const roomRef = getRoomDocRef(state.roomCode);
+
+            if (chosen && chosen.isCorrect) {
+                // RESPUESTA CORRECTA: Impulso SpinDash y avance al siguiente tramo
+                selectedBtn.classList.remove("bg-slate-800", "border-blue-400");
+                selectedBtn.classList.add("bg-emerald-700", "border-emerald-300");
+                audio.playDash();
+
+                state.playerStates[state.userId] = "spindash";
+                if (state.roomData) renderRaceTrack(state.roomData);
+
+                const nextProgress = Math.min(state.currentExerciseLevel, TOTAL_EXERCISES);
+
+                try {
+                    await runTransaction(db, async (transaction) => {
+                        const snap = await transaction.get(roomRef);
+                        if (!snap.exists()) return;
+                        const data = snap.data();
+                        if (data.status !== "racing") return;
+
+                        const players = { ...(data.players || {}) };
+                        const me = players[state.userId];
+                        if (!me) return;
+
+                        players[state.userId] = {
+                            ...me,
+                            progress: nextProgress,
+                            finishedAt: nextProgress >= TOTAL_EXERCISES ? Date.now() : null
+                        };
+
+                        const updates = { players };
+
+                        // Si completó el ejercicio 5 y aún no hay ganador, gana la carrera
+                        if (nextProgress >= TOTAL_EXERCISES && !data.winnerId) {
+                            updates.status = "finished";
+                            updates.winnerId = state.userId;
+                            updates.winnerName = me.name;
+                            updates.winnerCharId = me.charId;
+                        }
+
+                        transaction.update(roomRef, updates);
+                    });
+                } catch (err) {
+                    console.error("Error registrando avance:", err);
+                }
+
+                setTimeout(() => {
+                    delete state.playerStates[state.userId];
+                    if (nextProgress >= TOTAL_EXERCISES) {
+                        showExerciseTransition("¡CRUZASTE LA META!", "Calculando resultados finales...", "text-emerald-400");
+                        state.isAnswering = false;
+                    } else {
+                        showExerciseTransition("¡TURBO SPIN DASH!", `Avanzas al tramo ${nextProgress + 1} de 5`, "text-yellow-300");
+                        setTimeout(() => {
+                            state.currentExerciseLevel = nextProgress + 1;
+                            state.isAnswering = false;
+                            if (state.roomData?.status === "racing") {
+                                renderCurrentExercise();
+                            }
+                        }, 650);
+                    }
+                }, 450);
+
+            } else {
+                // RESPUESTA INCORRECTA: Pierde anillos y vuelve al ejercicio 1 (regla oficial del juego)
+                selectedBtn.classList.remove("bg-slate-800", "border-blue-400");
+                selectedBtn.classList.add("bg-rose-800", "border-rose-400");
+                audio.playHurt();
+
+                state.playerStates[state.userId] = "hurt";
+                if (state.roomData) renderRaceTrack(state.roomData);
+
+                try {
+                    await runTransaction(db, async (transaction) => {
+                        const snap = await transaction.get(roomRef);
+                        if (!snap.exists()) return;
+                        const data = snap.data();
+                        if (data.status !== "racing") return;
+
+                        const players = { ...(data.players || {}) };
+                        if (!players[state.userId]) return;
+
+                        players[state.userId] = {
+                            ...players[state.userId],
+                            progress: 0
+                        };
+                        transaction.update(roomRef, { players });
+                    });
+                } catch (err) {
+                    console.error("Error registrando retroceso:", err);
+                }
+
+                setTimeout(() => {
+                    delete state.playerStates[state.userId];
+                    showExerciseTransition("¡CHOCASTE CON PINCHOS!", "Vuelves al tramo 1. ¡Tú puedes!", "text-rose-400");
+                    setTimeout(() => {
+                        state.currentExerciseLevel = 1;
+                        state.isAnswering = false;
+                        if (state.roomData?.status === "racing") {
+                            renderCurrentExercise();
+                        }
+                    }, 950);
+                }, 550);
+            }
+        }
+
+        // =========================================================================
+        // 11. PANTALLA DE VICTORIA, PODIO FINAL Y REINICIO CONTROLADO
+        // =========================================================================
+        function showWinnerScreen(data) {
+            const modal = document.getElementById("screen-winner");
+            modal.classList.remove("hidden");
+
+            const winnerChar = getCharacterById(data.winnerCharId);
+            document.getElementById("winner-sprite-container").innerHTML = winnerChar.svg;
+            document.getElementById("winner-player-name").textContent = data.winnerName || "CAMPEÓN";
+            document.getElementById("winner-char-name").textContent = winnerChar.name;
+
+            // Renderizar tabla de clasificación final ordenada por progreso real
+            const standingsList = document.getElementById("winner-standings-list");
+            standingsList.innerHTML = "";
+
+            const rankedPlayers = Object.values(data.players || {}).sort((a, b) => {
+                if ((b.progress || 0) !== (a.progress || 0)) {
+                    return (b.progress || 0) - (a.progress || 0);
+                }
+                return (a.finishedAt || Infinity) - (b.finishedAt || Infinity);
+            });
+
+            rankedPlayers.forEach((p, idx) => {
+                const c = getCharacterById(p.charId);
+                const row = document.createElement("div");
+                row.className = `flex items-center justify-between px-3 py-2 rounded-xl border ${
+                    idx === 0
+                        ? "bg-yellow-500/20 border-yellow-400 text-yellow-200"
+                        : "bg-slate-900/90 border-slate-700 text-slate-200"
+                }`;
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="font-arcade text-xs ${idx === 0 ? "text-yellow-300" : "text-slate-400"}">#${idx + 1}</span>
+                        <div class="w-7 h-7 shrink-0">${c.svg}</div>
+                        <span class="font-bold text-xs sm:text-sm truncate">${escapeHtml(p.name)}</span>
+                    </div>
+                    <span class="font-arcade text-[10px] sm:text-xs text-emerald-400 shrink-0">${p.progress || 0}/5 TRAMOS</span>
+                `;
+                standingsList.appendChild(row);
+            });
+
+            // Permitir al anfitrión reiniciar la sala para otra partida controlada
+            const rematchBtn = document.getElementById("btn-winner-rematch");
+            if (data.hostId === state.userId) {
+                rematchBtn.classList.remove("hidden");
+            } else {
+                rematchBtn.classList.add("hidden");
+            }
+
+            if (!state.winnerCelebrated) {
+                state.winnerCelebrated = true;
+                audio.playVictory();
+                launchConfetti();
+            }
+        }
+
+        async function resetRoomForRematch() {
+            if (!state.roomCode || !state.userId || state.roomData?.hostId !== state.userId) return;
+            const roomRef = getRoomDocRef(state.roomCode);
+
+            try {
+                await runTransaction(db, async (transaction) => {
+                    const snap = await transaction.get(roomRef);
+                    if (!snap.exists()) return;
+                    const data = snap.data();
+                    const players = { ...(data.players || {}) };
+
+                    Object.keys(players).forEach(uid => {
+                        players[uid] = {
+                            ...players[uid],
+                            ready: false,
+                            progress: 0,
+                            finishedAt: null
+                        };
+                    });
+
+                    transaction.update(roomRef, {
+                        status: "lobby",
+                        winnerId: null,
+                        winnerName: null,
+                        winnerCharId: null,
+                        exercises: generateFiveMatchExercises(),
+                        players
+                    });
+                });
+            } catch (e) {
+                console.error("Error reiniciando sala:", e);
+            }
+        }
+
+        function launchConfetti() {
+            const colors = ["#FFD700", "#0055FF", "#E60012", "#2ECC40", "#EC4899"];
+            for (let i = 0; i < 42; i++) {
+                const piece = document.createElement("div");
+                piece.className = "confetti-piece rounded-sm";
+                piece.style.left = `${Math.random() * 100}vw`;
+                piece.style.width = `${6 + Math.random() * 8}px`;
+                piece.style.height = `${8 + Math.random() * 10}px`;
+                piece.style.backgroundColor = colors[i % colors.length];
+                piece.style.animationDuration = `${2 + Math.random() * 2.5}s`;
+                document.body.appendChild(piece);
+                setTimeout(() => piece.remove(), 4600);
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str || "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        // =========================================================================
+        // 12. EVENTOS DE INTERFAZ Y COMPATIBILIDAD TÁCTIL / ESCRITORIO
+        // =========================================================================
+        function bindEvents() {
+            // Menú principal
+            document.getElementById("btn-menu-play").addEventListener("click", () => {
+                audio.playClick();
+                document.getElementById("join-error-msg").classList.add("hidden");
+                showScreen("screen-multiplayer");
+            });
+
+            document.getElementById("btn-menu-howto").addEventListener("click", () => {
+                audio.playClick();
+                showScreen("screen-howto");
+            });
+
+            document.getElementById("btn-howto-back").addEventListener("click", () => {
+                audio.playClick();
+                showScreen("screen-main-menu");
+            });
+
+            document.getElementById("btn-menu-chars").addEventListener("click", () => {
+                audio.playClick();
+                renderCharactersGallery("idle");
+                showScreen("screen-characters-gallery");
+            });
+
+            document.getElementById("btn-chars-back").addEventListener("click", () => {
+                audio.playClick();
+                showScreen("screen-main-menu");
+            });
+
+            // Botones de animación en galería
+            document.querySelectorAll(".gallery-anim-btn").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    audio.playClick();
+                    document.querySelectorAll(".gallery-anim-btn").forEach(b => {
+                        b.classList.remove("bg-blue-600");
+                        b.classList.add("bg-slate-700");
+                    });
+                    btn.classList.remove("bg-slate-700");
+                    btn.classList.add("bg-blue-600");
+                    renderCharactersGallery(btn.dataset.previewAnim);
+                });
+            });
+
+            // Sonido
+            document.getElementById("btn-menu-sound").addEventListener("click", async () => {
+                const enabled = await audio.toggle();
+                document.getElementById("sound-label-text").textContent = enabled ? "SONIDO: ON" : "SONIDO: OFF";
+            });
+
+            document.getElementById("btn-race-sound").addEventListener("click", async () => {
+                const enabled = await audio.toggle();
+                document.getElementById("btn-race-sound").textContent = enabled ? "🔊 AUDIO" : "🔇 MUDO";
+                if (enabled && state.roomData?.status === "racing") {
+                    audio.startMusic();
+                }
+            });
+
+            // Multijugador: Crear / Unirse / Volver
+            document.getElementById("btn-create-room").addEventListener("click", () => {
+                audio.playRing();
+                createRoom();
+            });
+
+            document.getElementById("btn-join-room").addEventListener("click", () => {
+                audio.playClick();
+                joinRoom();
+            });
+
+            // Normalizar código de sala en tiempo real para teclados móviles Android/iPhone
+            document.getElementById("input-room-code").addEventListener("input", (e) => {
+                e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+            });
+
+            document.getElementById("btn-mp-back").addEventListener("click", () => {
+                audio.playClick();
+                showScreen("screen-main-menu");
+            });
+
+            // Lobby
+            document.getElementById("btn-copy-code").addEventListener("click", () => {
+                if (!state.roomCode) return;
+                const temp = document.createElement("textarea");
+                temp.value = state.roomCode;
+                document.body.appendChild(temp);
+                temp.select();
+                document.execCommand("copy");
+                temp.remove();
+                audio.playRing();
+                showToast(`Código ${state.roomCode} copiado al portapapeles`, "success");
+            });
+
+            document.getElementById("btn-leave-lobby").addEventListener("click", () => {
+                audio.playClick();
+                leaveRoom();
+            });
+
+            document.getElementById("btn-toggle-ready").addEventListener("click", () => {
+                toggleReadyInLobby();
+            });
+
+            document.getElementById("btn-start-race").addEventListener("click", () => {
+                audio.playRing();
+                startMatchAsHost();
+            });
+
+            // Carrera y opciones A, B, C, D
+            document.querySelectorAll(".option-btn").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    const idx = parseInt(btn.dataset.optIdx, 10);
+                    handleOptionSelection(idx);
+                });
+            });
+
+            document.getElementById("btn-race-quit").addEventListener("click", () => {
+                audio.playClick();
+                leaveRoom();
+            });
+
+            // Pantalla de victoria
+            document.getElementById("btn-winner-rematch").addEventListener("click", () => {
+                audio.playRing();
+                resetRoomForRematch();
+            });
+
+            document.getElementById("btn-winner-menu").addEventListener("click", () => {
+                audio.playClick();
+                leaveRoom();
+            });
+        }
+
+        // Arrancar aplicación al cargar el DOM
+        window.addEventListener("DOMContentLoaded", () => {
+            bindEvents();
+            initFirebase();
+        });
+    </script>
+</body>
+</html>
